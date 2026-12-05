@@ -22,6 +22,7 @@ Add these under **Settings -> Secrets and variables -> Actions** on `flaticols/l
 | `NOTARY_KEY_ID` | App Store Connect API Key ID |
 | `NOTARY_ISSUER_ID` | App Store Connect API Issuer ID |
 | `NOTARY_KEY_P8_BASE64` | Base64 of `AuthKey_*.p8` |
+| `HOMEBREW_TAP_TOKEN` | GitHub PAT with `Contents: Read and write` on `flaticols/homebrew-apps` (to auto-update `Casks/labelapp.rb` on stable releases) |
 
 When these secrets are absent, `.github/workflows/release.yml` still builds an ad-hoc-signed `.dmg` artifact so you can test packaging before configuring secrets.
 
@@ -32,6 +33,6 @@ git tag v0.1.0
 git push origin v0.1.0
 ```
 
-## Homebrew tap note
+## Homebrew tap
 
-Your Homebrew tap is `flaticols/homebrew-apps` (`brew tap flaticols/apps`), which currently only contains `Formula/`. Because `flaticols/labelapp` is private while `flaticols/homebrew-apps` is public, a cask in `Casks/labelapp.rb` will only install cleanly for users once releases are public (or mirrored to a public releases repo).
+Your Homebrew tap is `flaticols/homebrew-apps` (`brew tap flaticols/apps`). Stable tag releases (`vX.Y.Z` without a `-prerelease` suffix) automatically update `Casks/labelapp.rb` in `flaticols/homebrew-apps` when `HOMEBREW_TAP_TOKEN` (or `GORELEASER_GITHUB_TOKEN`) is set.
