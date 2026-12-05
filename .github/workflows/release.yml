@@ -254,7 +254,7 @@ jobs:
               desc "Label designer and USB print utility for Brother P-Touch printers"
               homepage "https://github.com/flaticols/labelapp"
 
-              depends_on macos: ">= :ventura"
+              depends_on macos: :ventura
 
               app "LabelApp.app"
 
