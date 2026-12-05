@@ -1,0 +1,9 @@
+[package]
+name = "labelapp"
+version.workspace = true
+edition.workspace = true
+license.workspace = true
+
+[dependencies]
+labelapp_ui.workspace = true
+env_logger.workspace = true

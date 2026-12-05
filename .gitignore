@@ -1,0 +1,8 @@
+/target/
+/dist/
+*.dmg
+*.p12
+*.p8
+*.cer
+*.keychain-db
+.DS_Store

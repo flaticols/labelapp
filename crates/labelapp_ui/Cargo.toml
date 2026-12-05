@@ -1,0 +1,18 @@
+[package]
+name = "labelapp_ui"
+version.workspace = true
+edition.workspace = true
+license.workspace = true
+
+[dependencies]
+gpui-kit.workspace = true
+labelapp_core.workspace = true
+labelapp_printer.workspace = true
+labelapp_components_ui.workspace = true
+ptouch-core.workspace = true
+ptouch-render.workspace = true
+rfd.workspace = true
+image.workspace = true
+smallvec.workspace = true
+async-channel.workspace = true
+log.workspace = true
