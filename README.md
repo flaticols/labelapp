@@ -18,20 +18,45 @@ brew tap flaticols/apps
 brew install --cask labelapp
 ```
 
+## Build with Nix (macOS & Linux)
+
+Run directly or install with flakes:
+
+```sh
+nix run github:flaticols/labelapp
+nix profile install github:flaticols/labelapp
+```
+
+From a local checkout:
+
+```sh
+nix build            # build result/bin/labelapp
+nix run              # launch LabelApp
+nix run .#check      # run workspace tests and clippy
+nix run .#package    # build and package release artifacts into dist/
+nix develop          # enter dev shell (also exposes labelapp-check / labelapp-package / labelapp-release)
+```
+
 ## Build from source
 
-Requires Rust and Xcode Command Line Tools (`xcrun actool` for the macOS app icon):
+Requires Rust (pinned in `rust-toolchain.toml`) and Xcode Command Line Tools on macOS (`xcrun actool` for the macOS app icon):
 
 ```sh
 cargo run -p labelapp
 ```
 
-To bundle a local `.app` and `.dmg`:
+To bundle a local macOS `.app` and `.dmg` (or Linux `.tar.gz` via `release.nu`):
+
+```sh
+nu scripts/release.nu package --native
+```
+
+Or using `package-macos.sh` directly:
 
 ```sh
 cargo build --release -p labelapp
-scripts/package-macos.sh bundle --version 0.1.0 --binary target/release/labelapp
-scripts/package-macos.sh dmg --version 0.1.0 --app dist/LabelApp.app
+scripts/package-macos.sh bundle --version 0.3.0 --binary target/release/labelapp
+scripts/package-macos.sh dmg --version 0.3.0 --app dist/LabelApp.app
 ```
 
 See [PACKAGING.md](PACKAGING.md) for release signing, notarization, and Homebrew tap automation details.

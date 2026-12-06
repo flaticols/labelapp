@@ -1,12 +1,8 @@
 name: Release
 
-# Builds a universal (arm64 + x86_64) LabelApp.app and .dmg for macOS.
-#
-#   * Always builds LabelApp.app (bundle ID: dev.flaticols.labelapp) and the .dmg.
-#   * If Developer ID + Notary secrets are absent, produces an ad-hoc-signed .dmg.
-#   * If the secrets are present, codesigns with Developer ID Application
-#     (hardened runtime), notarizes, and staples both LabelApp.app and the .dmg.
-#   * Trigger by pushing a version tag (v0.1.0) or via workflow_dispatch.
+# Thin CI wrapper around flake.nix + scripts/release.nu.
+# Run the exact same release pipeline locally or on a homelab Mac via:
+#   nix run .#package -- --version 0.3.0
 
 on:
   push:
@@ -14,7 +10,7 @@ on:
   workflow_dispatch:
     inputs:
       version:
-        description: "Version to release (e.g. 0.1.0). Empty = build artifact only, no release."
+        description: "Version to release (e.g. 0.3.0). Empty = build artifact only, no release."
         required: false
 
 permissions:
@@ -24,292 +20,38 @@ jobs:
   package:
     runs-on: macos-26
     timeout-minutes: 45
-    env:
-      APP_IDENTITY: "Developer ID Application"
-      MACOSX_DEPLOYMENT_TARGET: "13.0"
     steps:
       - uses: actions/checkout@v4
 
-      - name: Resolve version & mode
-        id: meta
-        run: |
-          set -euo pipefail
-          if [[ "$GITHUB_REF" == refs/tags/* ]]; then
-            TAG="$GITHUB_REF_NAME"
-            VERSION="${TAG#v}"
-            RELEASE=true
-          else
-            VERSION="${{ github.event.inputs.version }}"
-            if [ -n "$VERSION" ]; then
-              VERSION="${VERSION#v}"
-              TAG="v$VERSION"
-              RELEASE=true
-            else
-              VERSION="0.0.0-${GITHUB_SHA::7}"
-              TAG=""
-              RELEASE=false
-            fi
-          fi
-          DMG="dist/LabelApp-${VERSION}.dmg"
-          SHA="${DMG}.sha256"
-          APP_ZIP="dist/LabelApp-${VERSION}.app.zip"
-          APP_ZIP_SHA="${APP_ZIP}.sha256"
-          {
-            echo "tag=$TAG"
-            echo "version=$VERSION"
-            echo "release=$RELEASE"
-            echo "dmg=$DMG"
-            echo "sha=$SHA"
-            echo "app_zip=$APP_ZIP"
-            echo "app_zip_sha=$APP_ZIP_SHA"
-          } >> "$GITHUB_OUTPUT"
-          echo "Building $DMG (release=$RELEASE)"
+      - uses: DeterminateSystems/nix-installer-action@main
+      - uses: DeterminateSystems/magic-nix-cache-action@main
 
-      - name: Detect signing & notarization secrets
-        id: signing
+      - name: Build, sign, notarize, and package
         env:
-          APP_CERT_P12_BASE64: ${{ secrets.MACOS_APP_CERT_P12_BASE64 }}
-          NOTARY_KEY_P8_BASE64: ${{ secrets.NOTARY_KEY_P8_BASE64 }}
-        run: |
-          if [ -n "${APP_CERT_P12_BASE64:-}" ]; then
-            echo "sign=true" >> "$GITHUB_OUTPUT"
-            echo "Signing secrets present — signing with Developer ID Application."
-          else
-            echo "sign=false" >> "$GITHUB_OUTPUT"
-            echo "::warning::MACOS_APP_CERT_P12_BASE64 absent — producing ad-hoc-signed bundle."
-          fi
-          if [ -n "${APP_CERT_P12_BASE64:-}" ] && [ -n "${NOTARY_KEY_P8_BASE64:-}" ]; then
-            echo "notarize=true" >> "$GITHUB_OUTPUT"
-            echo "Notary secrets present — notarizing and stapling."
-          else
-            echo "notarize=false" >> "$GITHUB_OUTPUT"
-            echo "::warning::Notary secrets absent — skipping notarization."
-          fi
-
-      - uses: dtolnay/rust-toolchain@stable
-        with:
-          targets: aarch64-apple-darwin,x86_64-apple-darwin
-
-      - uses: Swatinem/rust-cache@v2
-
-      - name: Build universal release binary
-        run: |
-          cargo build --release --locked -p labelapp --target aarch64-apple-darwin
-          cargo build --release --locked -p labelapp --target x86_64-apple-darwin
-
-      - name: Import signing certificate
-        if: steps.signing.outputs.sign == 'true'
-        env:
-          APP_CERT_P12_BASE64: ${{ secrets.MACOS_APP_CERT_P12_BASE64 }}
-          APP_CERT_P12_PASSWORD: ${{ secrets.MACOS_APP_CERT_P12_PASSWORD }}
+          MACOS_APP_CERT_P12_BASE64: ${{ secrets.MACOS_APP_CERT_P12_BASE64 }}
+          MACOS_APP_CERT_P12_PASSWORD: ${{ secrets.MACOS_APP_CERT_P12_PASSWORD }}
           KEYCHAIN_PASSWORD: ${{ secrets.KEYCHAIN_PASSWORD }}
-        run: |
-          set -euo pipefail
-          KEYCHAIN="$RUNNER_TEMP/build.keychain-db"
-          echo "$APP_CERT_P12_BASE64" | base64 --decode > "$RUNNER_TEMP/app.p12"
-
-          security create-keychain -p "$KEYCHAIN_PASSWORD" "$KEYCHAIN"
-          security set-keychain-settings -lut 21600 "$KEYCHAIN"
-          security unlock-keychain -p "$KEYCHAIN_PASSWORD" "$KEYCHAIN"
-          security default-keychain -s "$KEYCHAIN"
-
-          security import "$RUNNER_TEMP/app.p12" -k "$KEYCHAIN" -P "$APP_CERT_P12_PASSWORD" -A
-          security set-key-partition-list -S apple-tool:,apple: -s -k "$KEYCHAIN_PASSWORD" "$KEYCHAIN"
-          security list-keychains -d user -s "$KEYCHAIN" login.keychain-db
-          rm -f "$RUNNER_TEMP/app.p12"
-
-          security find-identity -v -p codesigning "$KEYCHAIN"
-
-      - name: Bundle and sign LabelApp.app
-        run: |
-          set -euo pipefail
-          IDENTITY="-"
-          if [ "${{ steps.signing.outputs.sign }}" = "true" ]; then
-            IDENTITY="$APP_IDENTITY"
-          fi
-          scripts/package-macos.sh bundle \
-            --version "${{ steps.meta.outputs.version }}" \
-            --arm64-binary target/aarch64-apple-darwin/release/labelapp \
-            --x86_64-binary target/x86_64-apple-darwin/release/labelapp \
-            --sign-identity "$IDENTITY"
-
-      - name: Notarize and staple LabelApp.app
-        if: steps.signing.outputs.notarize == 'true'
-        env:
           NOTARY_KEY_ID: ${{ secrets.NOTARY_KEY_ID }}
           NOTARY_ISSUER_ID: ${{ secrets.NOTARY_ISSUER_ID }}
           NOTARY_KEY_P8_BASE64: ${{ secrets.NOTARY_KEY_P8_BASE64 }}
-        run: |
-          set -euo pipefail
-          echo "$NOTARY_KEY_P8_BASE64" | base64 --decode > "$RUNNER_TEMP/notary.p8"
-          ditto -c -k --keepParent dist/LabelApp.app "$RUNNER_TEMP/LabelApp.zip"
+        run: nix run .#package -- --version "${{ github.event.inputs.version }}"
 
-          xcrun notarytool submit "$RUNNER_TEMP/LabelApp.zip" \
-            --key "$RUNNER_TEMP/notary.p8" \
-            --key-id "$NOTARY_KEY_ID" \
-            --issuer "$NOTARY_ISSUER_ID" \
-            --wait
-
-          xcrun stapler staple dist/LabelApp.app
-          xcrun stapler validate dist/LabelApp.app
-          rm -f "$RUNNER_TEMP/LabelApp.zip" "$RUNNER_TEMP/notary.p8"
-
-      - name: Create and sign DMG
-        run: |
-          set -euo pipefail
-          IDENTITY="-"
-          if [ "${{ steps.signing.outputs.sign }}" = "true" ]; then
-            IDENTITY="$APP_IDENTITY"
-          fi
-          scripts/package-macos.sh dmg \
-            --version "${{ steps.meta.outputs.version }}" \
-            --app dist/LabelApp.app \
-            --sign-identity "$IDENTITY"
-
-      - name: Notarize and staple DMG
-        if: steps.signing.outputs.notarize == 'true'
-        env:
-          NOTARY_KEY_ID: ${{ secrets.NOTARY_KEY_ID }}
-          NOTARY_ISSUER_ID: ${{ secrets.NOTARY_ISSUER_ID }}
-          NOTARY_KEY_P8_BASE64: ${{ secrets.NOTARY_KEY_P8_BASE64 }}
-        run: |
-          set -euo pipefail
-          DMG="${{ steps.meta.outputs.dmg }}"
-          echo "$NOTARY_KEY_P8_BASE64" | base64 --decode > "$RUNNER_TEMP/notary.p8"
-
-          xcrun notarytool submit "$DMG" \
-            --key "$RUNNER_TEMP/notary.p8" \
-            --key-id "$NOTARY_KEY_ID" \
-            --issuer "$NOTARY_ISSUER_ID" \
-            --wait
-
-          xcrun stapler staple "$DMG"
-          xcrun stapler validate "$DMG"
-          spctl -a -t open --context context:primary-signature -v "$DMG"
-          rm -f "$RUNNER_TEMP/notary.p8"
-
-      - name: Compute final DMG SHA-256 and package app.zip
-        id: dmg_hash
-        run: |
-          set -euo pipefail
-          DMG="${{ steps.meta.outputs.dmg }}"
-          APP_ZIP="${{ steps.meta.outputs.app_zip }}"
-          ditto -c -k --keepParent dist/LabelApp.app "$APP_ZIP"
-          (
-            cd dist
-            shasum -a 256 "$(basename "$DMG")" > "$(basename "$DMG").sha256"
-            shasum -a 256 "$(basename "$APP_ZIP")" > "$(basename "$APP_ZIP").sha256"
-          )
-          SHA256="$(awk '{print $1}' "${{ steps.meta.outputs.sha }}")"
-          APP_ZIP_SHA256="$(awk '{print $1}' "${{ steps.meta.outputs.app_zip_sha }}")"
-          echo "sha256=$SHA256" >> "$GITHUB_OUTPUT"
-          echo "app_zip_sha256=$APP_ZIP_SHA256" >> "$GITHUB_OUTPUT"
-
-          if [ "${{ steps.meta.outputs.release }}" = "true" ] && [[ "${{ steps.meta.outputs.tag }}" != *-* ]]; then
-            VERSION="${{ steps.meta.outputs.version }}"
-            TAG="${{ steps.meta.outputs.tag }}"
-            ZIP_NAME="$(basename "$APP_ZIP")"
-            jq -n \
-              --arg version "$VERSION" \
-              --arg tag "$TAG" \
-              --arg download_url "https://github.com/${GITHUB_REPOSITORY}/releases/download/${TAG}/${ZIP_NAME}" \
-              --arg sha256 "$APP_ZIP_SHA256" \
-              --arg notes "LabelApp ${TAG} (universal macOS build, signed & notarized)." \
-              --arg html_url "https://github.com/${GITHUB_REPOSITORY}/releases/tag/${TAG}" \
-              '{version: $version, tag: $tag, download_url: $download_url, sha256: $sha256, notes: $notes, html_url: $html_url}' \
-              > dist/latest.json
-          fi
-
-      - name: Upload workflow artifact
+      - name: Upload workflow artifacts
         uses: actions/upload-artifact@v4
         with:
-          name: labelapp-dmg-${{ steps.meta.outputs.version }}
+          name: labelapp-release-${{ github.run_id }}
           path: |
-            ${{ steps.meta.outputs.dmg }}
-            ${{ steps.meta.outputs.sha }}
-            ${{ steps.meta.outputs.app_zip }}
-            ${{ steps.meta.outputs.app_zip_sha }}
-          if-no-files-found: error
+            dist/LabelApp-*.dmg
+            dist/LabelApp-*.dmg.sha256
+            dist/LabelApp-*.app.zip
+            dist/LabelApp-*.app.zip.sha256
+            dist/latest.json
+          if-no-files-found: ignore
 
-      - name: Create and publish GitHub Release
-        if: steps.meta.outputs.release == 'true'
+      - name: Publish GitHub Release and update Homebrew tap
+        if: github.ref_type == 'tag' || github.event.inputs.version != ''
         env:
           GH_TOKEN: ${{ github.token }}
-          TAG: ${{ steps.meta.outputs.tag }}
-          DMG: ${{ steps.meta.outputs.dmg }}
-          SHA: ${{ steps.meta.outputs.sha }}
-          APP_ZIP: ${{ steps.meta.outputs.app_zip }}
-          APP_ZIP_SHA: ${{ steps.meta.outputs.app_zip_sha }}
-        run: |
-          set -euo pipefail
-          ASSETS=("$DMG" "$SHA" "$APP_ZIP" "$APP_ZIP_SHA")
-          if [ -f dist/latest.json ]; then
-            ASSETS+=("dist/latest.json")
-          fi
-          if [[ "$TAG" == *-* ]]; then
-            gh release create "$TAG" "${ASSETS[@]}" \
-              --repo "$GITHUB_REPOSITORY" \
-              --title "$TAG" \
-              --notes "LabelApp $TAG (universal macOS build, signed & notarized)." \
-              --draft \
-              --prerelease
-          else
-            gh release create "$TAG" "${ASSETS[@]}" \
-              --repo "$GITHUB_REPOSITORY" \
-              --title "$TAG" \
-              --notes "LabelApp $TAG (universal macOS build, signed & notarized)." \
-              --draft
-          fi
-          gh release edit "$TAG" --repo "$GITHUB_REPOSITORY" --draft=false
-
-      - name: Update flaticols/homebrew-apps cask
-        if: steps.meta.outputs.release == 'true' && !contains(steps.meta.outputs.tag, '-')
-        env:
-          TAP_TOKEN: ${{ secrets.HOMEBREW_TAP_TOKEN || secrets.GORELEASER_GITHUB_TOKEN }}
-          VERSION: ${{ steps.meta.outputs.version }}
-          SHA256: ${{ steps.dmg_hash.outputs.sha256 }}
-        run: |
-          set -euo pipefail
-          if [ -z "${TAP_TOKEN:-}" ]; then
-            echo "::warning::HOMEBREW_TAP_TOKEN (or GORELEASER_GITHUB_TOKEN) is absent — skipping flaticols/homebrew-apps cask update."
-            exit 0
-          fi
-
-          TAP_DIR="$RUNNER_TEMP/homebrew-apps"
-          rm -rf "$TAP_DIR"
-          git clone "https://x-access-token:${TAP_TOKEN}@github.com/flaticols/homebrew-apps.git" "$TAP_DIR"
-
-          mkdir -p "$TAP_DIR/Casks"
-          sed 's/^            //' > "$TAP_DIR/Casks/labelapp.rb" <<EOF
-            cask "labelapp" do
-              version "${VERSION}"
-              sha256 "${SHA256}"
-
-              url "https://github.com/flaticols/labelapp/releases/download/v#{version}/LabelApp-#{version}.dmg"
-              name "LabelApp"
-              desc "Label designer and USB print utility for Brother P-Touch printers"
-              homepage "https://github.com/flaticols/labelapp"
-
-              depends_on macos: :ventura
-
-              app "LabelApp.app"
-              binary "#{appdir}/LabelApp.app/Contents/MacOS/labelapp"
-
-              zap trash: [
-                "~/Library/Application Support/dev.labelapp.labelapp",
-                "~/Library/Preferences/dev.flaticols.labelapp.plist",
-                "~/Library/Saved Application State/dev.flaticols.labelapp.savedState",
-              ]
-            end
-          EOF
-
-          cd "$TAP_DIR"
-          git config user.name "Denis Panfilov"
-          git config user.email "gh@flaticols.dev"
-          git add Casks/labelapp.rb
-          if git diff --cached --quiet; then
-            echo "Casks/labelapp.rb is already up to date."
-            exit 0
-          fi
-          git commit -m "Brew cask update for labelapp version v${VERSION}"
-          git push origin main
+          HOMEBREW_TAP_TOKEN: ${{ secrets.HOMEBREW_TAP_TOKEN }}
+          GORELEASER_GITHUB_TOKEN: ${{ secrets.GORELEASER_GITHUB_TOKEN }}
+        run: nix run .#publish -- --version "${{ github.event.inputs.version }}"
