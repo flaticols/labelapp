@@ -209,16 +209,15 @@ jobs:
             VERSION="${{ steps.meta.outputs.version }}"
             TAG="${{ steps.meta.outputs.tag }}"
             ZIP_NAME="$(basename "$APP_ZIP")"
-            cat > dist/latest.json <<EOF
-{
-  "version": "${VERSION}",
-  "tag": "${TAG}",
-  "download_url": "https://github.com/${GITHUB_REPOSITORY}/releases/download/${TAG}/${ZIP_NAME}",
-  "sha256": "${APP_ZIP_SHA256}",
-  "notes": "LabelApp ${TAG} (universal macOS build, signed & notarized).",
-  "html_url": "https://github.com/${GITHUB_REPOSITORY}/releases/tag/${TAG}"
-}
-EOF
+            jq -n \
+              --arg version "$VERSION" \
+              --arg tag "$TAG" \
+              --arg download_url "https://github.com/${GITHUB_REPOSITORY}/releases/download/${TAG}/${ZIP_NAME}" \
+              --arg sha256 "$APP_ZIP_SHA256" \
+              --arg notes "LabelApp ${TAG} (universal macOS build, signed & notarized)." \
+              --arg html_url "https://github.com/${GITHUB_REPOSITORY}/releases/tag/${TAG}" \
+              '{version: $version, tag: $tag, download_url: $download_url, sha256: $sha256, notes: $notes, html_url: $html_url}' \
+              > dist/latest.json
           fi
 
       - name: Upload workflow artifact
