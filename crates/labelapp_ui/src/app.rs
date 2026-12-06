@@ -12,14 +12,15 @@ use gpui_kit::component::searchable_list::SearchableVec;
 use gpui_kit::component::select::{SelectEvent, SelectState};
 use gpui_kit::component::status_bar::StatusBar;
 use gpui_kit::component::{
-    ActiveTheme as _, Sizable as _, TitleBar, WindowExt as _, h_flex, v_flex,
+    ActiveTheme as _, Icon, Sizable as _, TitleBar, WindowExt as _, h_flex, v_flex,
 };
 use gpui_kit::prelude::FluentBuilder as _;
 use gpui_kit::*;
 use labelapp_components_ui::theme::ui_text_size;
 use labelapp_components_ui::{
     AppTokens, BatchFilmstrip, BatchFilmstripItem, HapticPattern, PreviewZoom, PrinterStatusPill,
-    TapePreviewCanvas, perform_haptic, set_haptics_enabled,
+    TapePreviewCanvas, UpdateNoticeActions, UpdateTitlebarControl, UpdateTitlebarKind,
+    perform_haptic, set_haptics_enabled,
 };
 use labelapp_core::storage::{MAX_UI_FONT_SIZE, MIN_UI_FONT_SIZE};
 use labelapp_core::{
@@ -28,6 +29,7 @@ use labelapp_core::{
     TapeSpec, TemplateSummary, composite_tape_preview, default_e720bt_device_info, tape_palette,
 };
 use labelapp_printer::{PrintTarget, PrinterEvent, PrinterService, PrinterSnapshot};
+use labelapp_updater::{UpdateEvent, UpdateRelease, UpdateStatus, UpdaterService};
 use ptouch_core::CancellationToken;
 use std::cell::Cell;
 use std::collections::HashMap;
@@ -190,6 +192,8 @@ pub struct LabelAppView {
     pub printer_service: PrinterService,
     pub printer: Option<PrinterSnapshot>,
     pending_print: Option<PendingPrint>,
+    pub updater: UpdaterService,
+    pub update_status: UpdateStatus,
     pub status_message: String,
 
     _subscriptions: Vec<Subscription>,
@@ -278,6 +282,9 @@ impl LabelAppView {
             .expect("initial strip render");
 
         let events_rx = printer_service.events_rx.clone();
+        let updater = UpdaterService::spawn();
+        let update_rx = updater.events_rx.clone();
+        let auto_check_updates = config.auto_check_updates;
 
         let initial_len = rendered.length_mm;
         let initial_w = rendered.bitmap.width();
@@ -329,6 +336,8 @@ impl LabelAppView {
             printer_service,
             printer: None,
             pending_print: None,
+            updater,
+            update_status: UpdateStatus::Idle,
             status_message: "Scanning USB for PT-E720BT…".to_string(),
             _subscriptions: Vec::new(),
         };
@@ -410,6 +419,34 @@ impl LabelAppView {
             }
         })
         .detach();
+
+        // Bridge background updater events onto the GPUI main loop.
+        let win_handle_upd = window.window_handle();
+        cx.spawn(async move |weak_view, cx| {
+            while let Ok(evt) = update_rx.recv().await {
+                let res = win_handle_upd.update(cx, |_, window, cx| {
+                    let _ = weak_view.update(cx, |this, cx| {
+                        this.handle_update_event(evt, window, cx);
+                    });
+                });
+                if res.is_err() {
+                    break;
+                }
+            }
+        })
+        .detach();
+
+        if auto_check_updates {
+            cx.spawn(async move |weak_view, cx| {
+                cx.background_executor()
+                    .timer(std::time::Duration::from_secs(3))
+                    .await;
+                let _ = weak_view.update(cx, |this, _| {
+                    this.updater.check_for_updates(false);
+                });
+            })
+            .detach();
+        }
 
         view
     }
@@ -1115,6 +1152,263 @@ impl LabelAppView {
         cx.notify();
     }
 
+    pub fn check_for_updates(
+        &mut self,
+        manual: bool,
+        window: &mut Window,
+        cx: &mut Context<Self>,
+    ) {
+        match &self.update_status {
+            UpdateStatus::Checking => return,
+            UpdateStatus::Downloading { .. } => {
+                if manual {
+                    window.push_notification(
+                        Notification::new()
+                            .title("Downloading Update")
+                            .message("A LabelApp update is already downloading.")
+                            .with_type(NotificationType::Info),
+                        cx,
+                    );
+                }
+                return;
+            }
+            UpdateStatus::ReadyToRestart { release, .. } => {
+                if manual {
+                    window.push_notification(
+                        Notification::new()
+                            .title("Update Ready")
+                            .message(format!(
+                                "Version {} is staged. Click Update & Restart in the title bar.",
+                                release.version
+                            ))
+                            .with_type(NotificationType::Success),
+                        cx,
+                    );
+                }
+                return;
+            }
+            _ => {}
+        }
+        self.updater.check_for_updates(manual);
+    }
+
+    pub fn start_update_download(
+        &mut self,
+        release: UpdateRelease,
+        window: &mut Window,
+        cx: &mut Context<Self>,
+    ) {
+        if let Err(err) = labelapp_updater::detect_installed_app_bundle() {
+            window.push_notification(
+                Notification::new()
+                    .title("Cannot Self-Update Here")
+                    .message(format!(
+                        "{err} Open {}",
+                        labelapp_updater::GITHUB_RELEASES_PAGE_URL
+                    ))
+                    .with_type(NotificationType::Warning)
+                    .autohide(false)
+                    .action(|_, _, _| {
+                        Button::new("open-releases")
+                            .label("Open Releases")
+                            .on_click(|_, _, cx| {
+                                cx.open_url(labelapp_updater::GITHUB_RELEASES_PAGE_URL);
+                            })
+                    }),
+                cx,
+            );
+            return;
+        }
+        self.update_status = UpdateStatus::Downloading {
+            release: release.clone(),
+            downloaded_bytes: 0,
+            total_bytes: None,
+        };
+        self.updater.download_and_stage(release);
+        cx.notify();
+    }
+
+    pub fn skip_update_version(&mut self, version: String, cx: &mut Context<Self>) {
+        self.config.skipped_update_version = Some(version);
+        if let Err(err) = self.store.save_config(&self.config) {
+            log::warn!("Could not save skipped update version: {err}");
+        }
+        cx.notify();
+    }
+
+    pub fn apply_update_and_restart(
+        &mut self,
+        window: &mut Window,
+        cx: &mut Context<Self>,
+    ) {
+        let UpdateStatus::ReadyToRestart {
+            staged_app,
+            target_app,
+            ..
+        } = &self.update_status
+        else {
+            return;
+        };
+        match labelapp_updater::spawn_apply_and_restart(staged_app, target_app) {
+            Ok(()) => {
+                perform_haptic(HapticPattern::Generic);
+                cx.quit();
+            }
+            Err(err) => {
+                window.push_notification(
+                    Notification::new()
+                        .title("Update Failed")
+                        .message(err.to_string())
+                        .with_type(NotificationType::Error),
+                    cx,
+                );
+            }
+        }
+    }
+
+    fn push_update_available_notification(
+        &self,
+        release: UpdateRelease,
+        window: &mut Window,
+        cx: &mut Context<Self>,
+    ) {
+        struct UpdateAvailableNotification;
+
+        let tokens = AppTokens::from_theme(cx.theme());
+        let version = release.version.clone();
+        let release_for_install = release.clone();
+        let version_for_skip = release.version;
+        let view_for_install = cx.entity().clone();
+        let view_for_later = cx.entity().clone();
+
+        window.push_notification(
+            Notification::new()
+                .id::<UpdateAvailableNotification>()
+                .icon(Icon::new(IconName::CircleArrowDown).text_color(tokens.info))
+                .title("Update Available")
+                .message(format!(
+                    "Version {version} is available to download and install."
+                ))
+                .autohide(false)
+                .content(move |_, _, cx| {
+                    let notif_install = cx.entity().clone();
+                    let notif_later = notif_install.clone();
+                    let rel = release_for_install.clone();
+                    let ver = version_for_skip.clone();
+                    let v_install = view_for_install.clone();
+                    let v_later = view_for_later.clone();
+                    UpdateNoticeActions::new(
+                        move |window, cx| {
+                            notif_install.update(cx, |n, cx| n.dismiss(window, cx));
+                            v_install.update(cx, |this, cx| {
+                                this.start_update_download(rel.clone(), window, cx);
+                            });
+                        },
+                        move |window, cx| {
+                            notif_later.update(cx, |n, cx| n.dismiss(window, cx));
+                            v_later.update(cx, |this, cx| {
+                                this.skip_update_version(ver.clone(), cx);
+                            });
+                        },
+                    )
+                    .into_any_element()
+                }),
+            cx,
+        );
+    }
+
+    fn handle_update_event(
+        &mut self,
+        evt: UpdateEvent,
+        window: &mut Window,
+        cx: &mut Context<Self>,
+    ) {
+        match evt {
+            UpdateEvent::Checking { .. } => {
+                self.update_status = UpdateStatus::Checking;
+                cx.notify();
+            }
+            UpdateEvent::UpToDate {
+                current_version,
+                manual,
+            } => {
+                self.update_status = UpdateStatus::UpToDate;
+                if manual {
+                    window.push_notification(
+                        Notification::new()
+                            .title("You're Up to Date")
+                            .message(format!(
+                                "LabelApp v{current_version} is the latest version."
+                            ))
+                            .with_type(NotificationType::Info),
+                        cx,
+                    );
+                }
+                cx.notify();
+            }
+            UpdateEvent::Available { release, manual } => {
+                let skipped = !manual
+                    && self.config.skipped_update_version.as_deref()
+                        == Some(release.version.as_str());
+                self.update_status = UpdateStatus::Available(release.clone());
+                if !skipped {
+                    self.push_update_available_notification(release, window, cx);
+                }
+                cx.notify();
+            }
+            UpdateEvent::DownloadProgress {
+                release,
+                downloaded_bytes,
+                total_bytes,
+            } => {
+                self.update_status = UpdateStatus::Downloading {
+                    release,
+                    downloaded_bytes,
+                    total_bytes,
+                };
+                cx.notify();
+            }
+            UpdateEvent::ReadyToRestart {
+                release,
+                staged_app,
+                target_app,
+            } => {
+                let version = release.version.clone();
+                self.update_status = UpdateStatus::ReadyToRestart {
+                    release,
+                    staged_app,
+                    target_app,
+                };
+                perform_haptic(HapticPattern::Generic);
+                window.push_notification(
+                    Notification::new()
+                        .title("Update Ready")
+                        .message(format!(
+                            "Version {version} is ready. Click Update & Restart in the title bar."
+                        ))
+                        .with_type(NotificationType::Success),
+                    cx,
+                );
+                cx.notify();
+            }
+            UpdateEvent::Error { message, manual } => {
+                self.update_status = UpdateStatus::Error(message.clone());
+                if manual {
+                    window.push_notification(
+                        Notification::new()
+                            .title("Update Check Failed")
+                            .message(message)
+                            .with_type(NotificationType::Error),
+                        cx,
+                    );
+                } else {
+                    log::debug!("Background update check failed: {message}");
+                }
+                cx.notify();
+            }
+        }
+    }
+
     pub fn open_save_template_dialog(&mut self, window: &mut Window, cx: &mut Context<Self>) {
         if window.has_active_dialog(cx) {
             return;
@@ -1661,7 +1955,7 @@ impl LabelAppView {
                 .title("About LabelApp")
                 .description(format!(
                     "LabelApp v{}\nBrother P-Touch label designer and USB print utility.\nLicense: GPL-3.0-or-later",
-                    env!("CARGO_PKG_VERSION")
+                    labelapp_updater::current_app_version()
                 ))
                 .close_button(true)
                 .child(
@@ -2036,6 +2330,47 @@ impl Render for LabelAppView {
                         .flex_shrink_0()
                         .gap(px(8.))
                         .items_center()
+                        .when_some(
+                            match &self.update_status {
+                                UpdateStatus::ReadyToRestart { release, .. } => Some((
+                                    UpdateTitlebarKind::ReadyToRestart {
+                                        version: release.version.clone(),
+                                    },
+                                    None,
+                                )),
+                                UpdateStatus::Downloading { release, .. } => Some((
+                                    UpdateTitlebarKind::Downloading {
+                                        version: release.version.clone(),
+                                        percent: self
+                                            .update_status
+                                            .download_fraction()
+                                            .map(|f| (f * 100.0).round() as u8),
+                                    },
+                                    None,
+                                )),
+                                UpdateStatus::Available(release) => Some((
+                                    UpdateTitlebarKind::Available {
+                                        version: release.version.clone(),
+                                    },
+                                    Some(release.clone()),
+                                )),
+                                _ => None,
+                            },
+                            |this, (kind, avail_release)| {
+                                let is_restart =
+                                    matches!(kind, UpdateTitlebarKind::ReadyToRestart { .. });
+                                this.child(UpdateTitlebarControl::new(
+                                    kind,
+                                    cx.listener_fn0(move |this, window, cx| {
+                                        if is_restart {
+                                            this.apply_update_and_restart(window, cx);
+                                        } else if let Some(rel) = avail_release.clone() {
+                                            this.start_update_download(rel, window, cx);
+                                        }
+                                    }),
+                                ))
+                            },
+                        )
                         .child(
                             Button::new("tb-save")
                                 .secondary()

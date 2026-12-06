@@ -4,6 +4,7 @@ members = [
     "crates/labelapp",
     "crates/labelapp_core",
     "crates/labelapp_printer",
+    "crates/labelapp_updater",
     "crates/labelapp_components_ui",
     "crates/labelapp_ui",
 ]
@@ -35,9 +36,12 @@ rusb = { version = "0.9", features = ["vendored"] }
 thiserror = "2.0"
 log = "0.4"
 env_logger = "0.11"
+semver = "1.0"
+sha2 = "0.10"
 
 labelapp_core = { path = "crates/labelapp_core" }
 labelapp_printer = { path = "crates/labelapp_printer" }
+labelapp_updater = { path = "crates/labelapp_updater" }
 labelapp_components_ui = { path = "crates/labelapp_components_ui" }
 labelapp_ui = { path = "crates/labelapp_ui" }
 

@@ -52,12 +52,16 @@ jobs:
           fi
           DMG="dist/LabelApp-${VERSION}.dmg"
           SHA="${DMG}.sha256"
+          APP_ZIP="dist/LabelApp-${VERSION}.app.zip"
+          APP_ZIP_SHA="${APP_ZIP}.sha256"
           {
             echo "tag=$TAG"
             echo "version=$VERSION"
             echo "release=$RELEASE"
             echo "dmg=$DMG"
             echo "sha=$SHA"
+            echo "app_zip=$APP_ZIP"
+            echo "app_zip_sha=$APP_ZIP_SHA"
           } >> "$GITHUB_OUTPUT"
           echo "Building $DMG (release=$RELEASE)"
 
@@ -184,17 +188,38 @@ jobs:
           spctl -a -t open --context context:primary-signature -v "$DMG"
           rm -f "$RUNNER_TEMP/notary.p8"
 
-      - name: Compute final DMG SHA-256
+      - name: Compute final DMG SHA-256 and package app.zip
         id: dmg_hash
         run: |
           set -euo pipefail
           DMG="${{ steps.meta.outputs.dmg }}"
+          APP_ZIP="${{ steps.meta.outputs.app_zip }}"
+          ditto -c -k --keepParent dist/LabelApp.app "$APP_ZIP"
           (
             cd dist
             shasum -a 256 "$(basename "$DMG")" > "$(basename "$DMG").sha256"
+            shasum -a 256 "$(basename "$APP_ZIP")" > "$(basename "$APP_ZIP").sha256"
           )
           SHA256="$(awk '{print $1}' "${{ steps.meta.outputs.sha }}")"
+          APP_ZIP_SHA256="$(awk '{print $1}' "${{ steps.meta.outputs.app_zip_sha }}")"
           echo "sha256=$SHA256" >> "$GITHUB_OUTPUT"
+          echo "app_zip_sha256=$APP_ZIP_SHA256" >> "$GITHUB_OUTPUT"
+
+          if [ "${{ steps.meta.outputs.release }}" = "true" ] && [[ "${{ steps.meta.outputs.tag }}" != *-* ]]; then
+            VERSION="${{ steps.meta.outputs.version }}"
+            TAG="${{ steps.meta.outputs.tag }}"
+            ZIP_NAME="$(basename "$APP_ZIP")"
+            cat > dist/latest.json <<EOF
+{
+  "version": "${VERSION}",
+  "tag": "${TAG}",
+  "download_url": "https://github.com/${GITHUB_REPOSITORY}/releases/download/${TAG}/${ZIP_NAME}",
+  "sha256": "${APP_ZIP_SHA256}",
+  "notes": "LabelApp ${TAG} (universal macOS build, signed & notarized).",
+  "html_url": "https://github.com/${GITHUB_REPOSITORY}/releases/tag/${TAG}"
+}
+EOF
+          fi
 
       - name: Upload workflow artifact
         uses: actions/upload-artifact@v4
@@ -203,6 +228,8 @@ jobs:
           path: |
             ${{ steps.meta.outputs.dmg }}
             ${{ steps.meta.outputs.sha }}
+            ${{ steps.meta.outputs.app_zip }}
+            ${{ steps.meta.outputs.app_zip_sha }}
           if-no-files-found: error
 
       - name: Create and publish GitHub Release
@@ -212,17 +239,23 @@ jobs:
           TAG: ${{ steps.meta.outputs.tag }}
           DMG: ${{ steps.meta.outputs.dmg }}
           SHA: ${{ steps.meta.outputs.sha }}
+          APP_ZIP: ${{ steps.meta.outputs.app_zip }}
+          APP_ZIP_SHA: ${{ steps.meta.outputs.app_zip_sha }}
         run: |
           set -euo pipefail
+          ASSETS=("$DMG" "$SHA" "$APP_ZIP" "$APP_ZIP_SHA")
+          if [ -f dist/latest.json ]; then
+            ASSETS+=("dist/latest.json")
+          fi
           if [[ "$TAG" == *-* ]]; then
-            gh release create "$TAG" "$DMG" "$SHA" \
+            gh release create "$TAG" "${ASSETS[@]}" \
               --repo "$GITHUB_REPOSITORY" \
               --title "$TAG" \
               --notes "LabelApp $TAG (universal macOS build, signed & notarized)." \
               --draft \
               --prerelease
           else
-            gh release create "$TAG" "$DMG" "$SHA" \
+            gh release create "$TAG" "${ASSETS[@]}" \
               --repo "$GITHUB_REPOSITORY" \
               --title "$TAG" \
               --notes "LabelApp $TAG (universal macOS build, signed & notarized)." \

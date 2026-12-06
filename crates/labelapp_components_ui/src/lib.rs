@@ -4,6 +4,7 @@ pub mod printer_pill;
 pub mod tape_canvas;
 pub mod theme;
 pub mod tweak_panel;
+pub mod update_ui;
 pub mod zed_chrome;
 
 pub use block_row::BlockListRow;
@@ -18,4 +19,5 @@ pub use tweak_panel::{
     TweakPaneTitle, TweakRow, TweakSegmentedRow, TweakSeparator, TweakSliderRow, TweakStepperRow,
     TweakSwatchRow, TweakTabBar,
 };
+pub use update_ui::{UpdateNoticeActions, UpdateTitlebarControl, UpdateTitlebarKind};
 pub use zed_chrome::{ZedBadge, ZedPanel, ZedPropertyRow, ZedSectionHeader};

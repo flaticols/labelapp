@@ -3662,6 +3662,510 @@
           </layer>
         </layerList>
       </material>
+      <material id="8C0FBD083052ABB6">
+        <name>UpdateRestartBtn</name>
+        <layerList>
+          <layer id="81CF23D88A43DE">
+            <name>Stroke</name>
+            <masking>
+              <type>Inset</type>
+              <thickness>1</thickness>
+            </masking>
+            <content xsi:type="Data.MaterialColorGenerator">
+              <color xsi:type="Data.Color">
+                <components>0.4980392156862745 0.8117647058823529 0.5411764705882353 0.3333333333333333</components>
+              </color>
+              <noiseType>None</noiseType>
+            </content>
+          </layer>
+          <layer id="90E93779540B82FB">
+            <name>Fill</name>
+            <content xsi:type="Data.MaterialColorGenerator">
+              <color xsi:type="Data.Color">
+                <components>0.09411764705882353 0.1411764705882353 0.10980392156862745 1</components>
+              </color>
+              <noiseType>Uniform</noiseType>
+            </content>
+          </layer>
+        </layerList>
+      </material>
+      <material id="BEF5B8AD0C8D202C">
+        <name>UpdateRestartTxt</name>
+        <layerList>
+          <layer id="BD6FA46B2666229C">
+            <name>Fill</name>
+            <content xsi:type="Data.MaterialColorGenerator">
+              <color xsi:type="Data.Color">
+                <components>0.8784313725490196 0.8784313725490196 0.8784313725490196 1</components>
+              </color>
+              <noiseType>Uniform</noiseType>
+            </content>
+          </layer>
+        </layerList>
+      </material>
+      <material id="8C79A84176DC4040">
+        <name>UpdateRestartIcon</name>
+        <layerList>
+          <layer id="35B3B58FE7BD1D90">
+            <name>Fill</name>
+            <content xsi:type="Data.MaterialColorGenerator">
+              <color xsi:type="Data.Color">
+                <components>0.4980392156862745 0.8117647058823529 0.5411764705882353 1</components>
+              </color>
+              <noiseType>Uniform</noiseType>
+            </content>
+          </layer>
+        </layerList>
+      </material>
+      <material id="F8B6DBC004E884D2">
+        <name>UpdateRestartBtn</name>
+        <layerList>
+          <layer id="F1AC7BA8BC467330">
+            <name>Stroke</name>
+            <masking>
+              <type>Inset</type>
+              <thickness>1</thickness>
+            </masking>
+            <content xsi:type="Data.MaterialColorGenerator">
+              <color xsi:type="Data.Color">
+                <components>0.33725490196078434 0.611764705882353 0.3568627450980392 0.4</components>
+              </color>
+              <noiseType>None</noiseType>
+            </content>
+          </layer>
+          <layer id="C2AE6ECC38CC8D1C">
+            <name>Fill</name>
+            <content xsi:type="Data.MaterialColorGenerator">
+              <color xsi:type="Data.Color">
+                <components>0.9176470588235294 0.9568627450980393 0.9215686274509803 1</components>
+              </color>
+              <noiseType>Uniform</noiseType>
+            </content>
+          </layer>
+        </layerList>
+      </material>
+      <material id="D237AEEB63AFF4A5">
+        <name>UpdateRestartTxt</name>
+        <layerList>
+          <layer id="FE3AB838FA10D99F">
+            <name>Fill</name>
+            <content xsi:type="Data.MaterialColorGenerator">
+              <color xsi:type="Data.Color">
+                <components>0.2196078431372549 0.22745098039215686 0.25882352941176473 1</components>
+              </color>
+              <noiseType>Uniform</noiseType>
+            </content>
+          </layer>
+        </layerList>
+      </material>
+      <material id="4F4D49A82412733B">
+        <name>UpdateRestartIcon</name>
+        <layerList>
+          <layer id="98A4A29AF675CFCC">
+            <name>Fill</name>
+            <content xsi:type="Data.MaterialColorGenerator">
+              <color xsi:type="Data.Color">
+                <components>0.33725490196078434 0.611764705882353 0.3568627450980392 1</components>
+              </color>
+              <noiseType>Uniform</noiseType>
+            </content>
+          </layer>
+        </layerList>
+      </material>
+      <material id="769BCFD8754BCFB0">
+        <name>NotifCardBg</name>
+        <layerList>
+          <layer id="761D18F0CCDE06E2">
+            <name>Stroke</name>
+            <masking>
+              <type>Inset</type>
+              <thickness>1</thickness>
+            </masking>
+            <content xsi:type="Data.MaterialColorGenerator">
+              <color xsi:type="Data.Color">
+                <components>0.2 0.2 0.2 1</components>
+              </color>
+              <noiseType>None</noiseType>
+            </content>
+          </layer>
+          <layer id="9BD3576F5F6A1820">
+            <name>Fill</name>
+            <content xsi:type="Data.MaterialColorGenerator">
+              <color xsi:type="Data.Color">
+                <components>0.10588235294117647 0.10588235294117647 0.10588235294117647 1</components>
+              </color>
+              <noiseType>Uniform</noiseType>
+            </content>
+          </layer>
+          <layer id="A4562E4FB0B8A962">
+            <name>Drop Shadow</name>
+            <compositing>
+              <alpha>AboveOver</alpha>
+              <opacity>0.45</opacity>
+            </compositing>
+            <masking>
+              <type>Outset</type>
+              <offset>
+                <x>0</x>
+                <y>6</y>
+              </offset>
+              <blur>16</blur>
+            </masking>
+            <content xsi:type="Data.MaterialColorGenerator">
+              <noiseType>None</noiseType>
+            </content>
+          </layer>
+        </layerList>
+      </material>
+      <material id="6A1B9E9B016D8349">
+        <name>NotifCardBg</name>
+        <layerList>
+          <layer id="A87BB7FF368AD9F6">
+            <name>Stroke</name>
+            <masking>
+              <type>Inset</type>
+              <thickness>1</thickness>
+            </masking>
+            <content xsi:type="Data.MaterialColorGenerator">
+              <color xsi:type="Data.Color">
+                <components>0.8627450980392157 0.8627450980392157 0.8627450980392157 1</components>
+              </color>
+              <noiseType>None</noiseType>
+            </content>
+          </layer>
+          <layer id="4333F446879A288C">
+            <name>Fill</name>
+            <content xsi:type="Data.MaterialColorGenerator">
+              <color xsi:type="Data.Color">
+                <components>0.9686274509803922 0.9686274509803922 0.9725490196078431 1</components>
+              </color>
+              <noiseType>Uniform</noiseType>
+            </content>
+          </layer>
+          <layer id="7C35253456FA8EA5">
+            <name>Drop Shadow</name>
+            <compositing>
+              <alpha>AboveOver</alpha>
+              <opacity>0.14</opacity>
+            </compositing>
+            <masking>
+              <type>Outset</type>
+              <offset>
+                <x>0</x>
+                <y>6</y>
+              </offset>
+              <blur>16</blur>
+            </masking>
+            <content xsi:type="Data.MaterialColorGenerator">
+              <noiseType>None</noiseType>
+            </content>
+          </layer>
+        </layerList>
+      </material>
+      <material id="D65358F9671F49ED">
+        <name>NotifIconCircle</name>
+        <layerList>
+          <layer id="E0F5DBC1717801B9">
+            <name>Stroke</name>
+            <masking>
+              <type>Inset</type>
+              <thickness>1</thickness>
+            </masking>
+            <content xsi:type="Data.MaterialColorGenerator">
+              <color xsi:type="Data.Color">
+                <components>0.5411764705882353 0.7058823529411765 0.9725490196078431 0.6666666666666666</components>
+              </color>
+              <noiseType>None</noiseType>
+            </content>
+          </layer>
+          <layer id="A924726B0B1DF972">
+            <name>Fill</name>
+            <content xsi:type="Data.MaterialColorGenerator">
+              <color xsi:type="Data.Color">
+                <components>0.5411764705882353 0.7058823529411765 0.9725490196078431 0.13333333333333333</components>
+              </color>
+              <noiseType>Uniform</noiseType>
+            </content>
+          </layer>
+        </layerList>
+      </material>
+      <material id="F3A3B81872440032">
+        <name>NotifPrimaryBtn</name>
+        <layerList>
+          <layer id="1952CCF9ADBCB1B4">
+            <name>Fill</name>
+            <content xsi:type="Data.MaterialColorGenerator">
+              <color xsi:type="Data.Color">
+                <components>0.8392156862745098 0.6274509803921569 0.7098039215686275 1</components>
+              </color>
+              <noiseType>Uniform</noiseType>
+            </content>
+          </layer>
+        </layerList>
+      </material>
+      <material id="C9FEABDAD1BE81A9">
+        <name>NotifSecondaryBtn</name>
+        <layerList>
+          <layer id="4C336FBC80CE869F">
+            <name>Stroke</name>
+            <masking>
+              <type>Inset</type>
+              <thickness>1</thickness>
+            </masking>
+            <content xsi:type="Data.MaterialColorGenerator">
+              <color xsi:type="Data.Color">
+                <components>0.2 0.2 0.2 1</components>
+              </color>
+              <noiseType>None</noiseType>
+            </content>
+          </layer>
+          <layer id="F4C5548D8CE551A3">
+            <name>Fill</name>
+            <content xsi:type="Data.MaterialColorGenerator">
+              <color xsi:type="Data.Color">
+                <components>0.13333333333333333 0.13333333333333333 0.13333333333333333 1</components>
+              </color>
+              <noiseType>Uniform</noiseType>
+            </content>
+          </layer>
+        </layerList>
+      </material>
+      <material id="33026C855464152E">
+        <name>NotifIconCircle</name>
+        <layerList>
+          <layer id="DA10A32E88C9C8FE">
+            <name>Stroke</name>
+            <masking>
+              <type>Inset</type>
+              <thickness>1</thickness>
+            </masking>
+            <content xsi:type="Data.MaterialColorGenerator">
+              <color xsi:type="Data.Color">
+                <components>0.3607843137254902 0.47058823529411764 0.8862745098039215 0.7333333333333333</components>
+              </color>
+              <noiseType>None</noiseType>
+            </content>
+          </layer>
+          <layer id="5487033DD34E2269">
+            <name>Fill</name>
+            <content xsi:type="Data.MaterialColorGenerator">
+              <color xsi:type="Data.Color">
+                <components>0.3607843137254902 0.47058823529411764 0.8862745098039215 0.12156862745098039</components>
+              </color>
+              <noiseType>Uniform</noiseType>
+            </content>
+          </layer>
+        </layerList>
+      </material>
+      <material id="3446D78199D30384">
+        <name>NotifPrimaryBtn</name>
+        <layerList>
+          <layer id="576219C3F5BE4E14">
+            <name>Fill</name>
+            <content xsi:type="Data.MaterialColorGenerator">
+              <color xsi:type="Data.Color">
+                <components>0.3607843137254902 0.47058823529411764 0.8862745098039215 1</components>
+              </color>
+              <noiseType>Uniform</noiseType>
+            </content>
+          </layer>
+        </layerList>
+      </material>
+      <material id="4F2AFB3B2D619CC7">
+        <name>NotifSecondaryBtn</name>
+        <layerList>
+          <layer id="9195AB18AD264BE5">
+            <name>Stroke</name>
+            <masking>
+              <type>Inset</type>
+              <thickness>1</thickness>
+            </masking>
+            <content xsi:type="Data.MaterialColorGenerator">
+              <color xsi:type="Data.Color">
+                <components>0.8627450980392157 0.8627450980392157 0.8627450980392157 1</components>
+              </color>
+              <noiseType>None</noiseType>
+            </content>
+          </layer>
+          <layer id="D976823E16B418BC">
+            <name>Fill</name>
+            <content xsi:type="Data.MaterialColorGenerator">
+              <color xsi:type="Data.Color">
+                <components>0.8980392156862745 0.9019607843137255 0.9098039215686274 1</components>
+              </color>
+              <noiseType>Uniform</noiseType>
+            </content>
+          </layer>
+        </layerList>
+      </material>
+      <material id="9934F96B8CBB8A5E">
+        <name>NotifIconGlyph</name>
+        <layerList>
+          <layer id="1EE1F3BBDB3AEBBD">
+            <name>Fill</name>
+            <content xsi:type="Data.MaterialColorGenerator">
+              <color xsi:type="Data.Color">
+                <components>0.5411764705882353 0.7058823529411765 0.9725490196078431 1</components>
+              </color>
+              <noiseType>Uniform</noiseType>
+            </content>
+          </layer>
+        </layerList>
+      </material>
+      <material id="195CEC08F6E8A419">
+        <name>NotifCloseGlyph</name>
+        <layerList>
+          <layer id="9759F34F80F65C04">
+            <name>Fill</name>
+            <content xsi:type="Data.MaterialColorGenerator">
+              <color xsi:type="Data.Color">
+                <components>0.6039215686274509 0.6039215686274509 0.6039215686274509 1</components>
+              </color>
+              <noiseType>Uniform</noiseType>
+            </content>
+          </layer>
+        </layerList>
+      </material>
+      <material id="9E4D780D5D828C99">
+        <name>NotifTitle</name>
+        <layerList>
+          <layer id="26FB938B7488DA4B">
+            <name>Fill</name>
+            <content xsi:type="Data.MaterialColorGenerator">
+              <color xsi:type="Data.Color">
+                <components>0.8784313725490196 0.8784313725490196 0.8784313725490196 1</components>
+              </color>
+              <noiseType>Uniform</noiseType>
+            </content>
+          </layer>
+        </layerList>
+      </material>
+      <material id="34EFB0C76BAF7577">
+        <name>NotifMessage</name>
+        <layerList>
+          <layer id="7F9FB0576B1E7637">
+            <name>Fill</name>
+            <content xsi:type="Data.MaterialColorGenerator">
+              <color xsi:type="Data.Color">
+                <components>0.6039215686274509 0.6039215686274509 0.6039215686274509 1</components>
+              </color>
+              <noiseType>Uniform</noiseType>
+            </content>
+          </layer>
+        </layerList>
+      </material>
+      <material id="E6CE2F5F3B782F6E">
+        <name>NotifPrimaryTxt</name>
+        <layerList>
+          <layer id="47DC45A6FC3BB6C3">
+            <name>Fill</name>
+            <content xsi:type="Data.MaterialColorGenerator">
+              <color xsi:type="Data.Color">
+                <components>0.058823529411764705 0.058823529411764705 0.058823529411764705 1</components>
+              </color>
+              <noiseType>Uniform</noiseType>
+            </content>
+          </layer>
+        </layerList>
+      </material>
+      <material id="5B56F289AB0997B3">
+        <name>NotifSecondaryTxt</name>
+        <layerList>
+          <layer id="16FF43C96197A7CC">
+            <name>Fill</name>
+            <content xsi:type="Data.MaterialColorGenerator">
+              <color xsi:type="Data.Color">
+                <components>0.8784313725490196 0.8784313725490196 0.8784313725490196 1</components>
+              </color>
+              <noiseType>Uniform</noiseType>
+            </content>
+          </layer>
+        </layerList>
+      </material>
+      <material id="581EB88D2370FB6A">
+        <name>NotifIconGlyph</name>
+        <layerList>
+          <layer id="9D0B959BD3A63EE6">
+            <name>Fill</name>
+            <content xsi:type="Data.MaterialColorGenerator">
+              <color xsi:type="Data.Color">
+                <components>0.3607843137254902 0.47058823529411764 0.8862745098039215 1</components>
+              </color>
+              <noiseType>Uniform</noiseType>
+            </content>
+          </layer>
+        </layerList>
+      </material>
+      <material id="F4D95EBC8EBD0198">
+        <name>NotifCloseGlyph</name>
+        <layerList>
+          <layer id="7F46C680BC8A91A8">
+            <name>Fill</name>
+            <content xsi:type="Data.MaterialColorGenerator">
+              <color xsi:type="Data.Color">
+                <components>0.49019607843137253 0.5019607843137255 0.5490196078431373 1</components>
+              </color>
+              <noiseType>Uniform</noiseType>
+            </content>
+          </layer>
+        </layerList>
+      </material>
+      <material id="49EF01E1ED3C3D84">
+        <name>NotifTitle</name>
+        <layerList>
+          <layer id="E9D767A5CDA7420">
+            <name>Fill</name>
+            <content xsi:type="Data.MaterialColorGenerator">
+              <color xsi:type="Data.Color">
+                <components>0.2196078431372549 0.22745098039215686 0.25882352941176473 1</components>
+              </color>
+              <noiseType>Uniform</noiseType>
+            </content>
+          </layer>
+        </layerList>
+      </material>
+      <material id="76F0F85A21ECBBBC">
+        <name>NotifMessage</name>
+        <layerList>
+          <layer id="9CA24FAFC470D8F3">
+            <name>Fill</name>
+            <content xsi:type="Data.MaterialColorGenerator">
+              <color xsi:type="Data.Color">
+                <components>0.49019607843137253 0.5019607843137255 0.5490196078431373 1</components>
+              </color>
+              <noiseType>Uniform</noiseType>
+            </content>
+          </layer>
+        </layerList>
+      </material>
+      <material id="2E1581FBD0A62BFD">
+        <name>NotifPrimaryTxt</name>
+        <layerList>
+          <layer id="C9E6B25019255B71">
+            <name>Fill</name>
+            <content xsi:type="Data.MaterialColorGenerator">
+              <color xsi:type="Data.Color">
+                <components>1 1 1 1</components>
+              </color>
+              <noiseType>Uniform</noiseType>
+            </content>
+          </layer>
+        </layerList>
+      </material>
+      <material id="B383280BC5EC1967">
+        <name>NotifSecondaryTxt</name>
+        <layerList>
+          <layer id="553DEECEBF2BF46A">
+            <name>Fill</name>
+            <content xsi:type="Data.MaterialColorGenerator">
+              <color xsi:type="Data.Color">
+                <components>0.2196078431372549 0.22745098039215686 0.25882352941176473 1</components>
+              </color>
+              <noiseType>Uniform</noiseType>
+            </content>
+          </layer>
+        </layerList>
+      </material>
     </materialList>
     <buildGroupList>
       <group id="923FF891495E221D">
@@ -3700,6 +4204,322 @@
             <name>Window_dark</name>
             <content xsi:type="Data.PageGroup"/>
             <layerList>
+              <layer id="B00F06E2EE620FDD">
+                <name>UpdateNotification</name>
+                <content xsi:type="Data.PageGroup"/>
+                <layerList>
+                  <layer id="C8F90A0EDF0AF5D4">
+                    <name>NotifSecondaryTxt</name>
+                    <content xsi:type="Data.PageVectorGroup">
+                      <materialKey>5B56F289AB0997B3</materialKey>
+                    </content>
+                    <layerList>
+                      <layer id="458AE983C8C4D364">
+                        <name>NotifSecondaryTxt</name>
+                        <transform>
+                          <scale>
+                            <x>56</x>
+                            <y>24</y>
+                            <z>1</z>
+                          </scale>
+                          <translate>
+                            <x>1100</x>
+                            <y>118</y>
+                          </translate>
+                        </transform>
+                        <content xsi:type="Data.PageTextShape">
+                          <verticalAlignment>Middle</verticalAlignment>
+                          <mediaType>text/rtf</mediaType>
+                          <text><![CDATA[{\rtf1\ansi\ansicpg1252\cocoartf2908
+\cocoatextscaling0\cocoaplatform0{\fonttbl\f0\fnil\fcharset0 SFProText-Medium;}
+{\colortbl;\red255\green255\blue255;\red217\green217\blue217;}
+{\*\expandedcolortbl;;\cssrgb\c87843\c87843\c87843;}
+\pard\tx560\tx1120\tx1680\tx2240\tx2800\tx3360\tx3920\tx4480\tx5040\tx5600\tx6160\tx6720\pardirnatural\qc\partightenfactor0
+
+\f0\fs23 \cf2 Later}]]></text>
+                        </content>
+                      </layer>
+                    </layerList>
+                  </layer>
+                  <layer id="E091DF458DF1ED8B">
+                    <name>NotifPrimaryTxt</name>
+                    <content xsi:type="Data.PageVectorGroup">
+                      <materialKey>E6CE2F5F3B782F6E</materialKey>
+                    </content>
+                    <layerList>
+                      <layer id="6128FFBCAE4B0BB9">
+                        <name>NotifPrimaryTxt</name>
+                        <transform>
+                          <scale>
+                            <x>126</x>
+                            <y>24</y>
+                            <z>1</z>
+                          </scale>
+                          <translate>
+                            <x>966</x>
+                            <y>118</y>
+                          </translate>
+                        </transform>
+                        <content xsi:type="Data.PageTextShape">
+                          <verticalAlignment>Middle</verticalAlignment>
+                          <mediaType>text/rtf</mediaType>
+                          <text><![CDATA[{\rtf1\ansi\ansicpg1252\cocoartf2908
+\cocoatextscaling0\cocoaplatform0{\fonttbl\f0\fnil\fcharset0 SFProText-Semibold;}
+{\colortbl;\red255\green255\blue255;\red13\green13\blue13;}
+{\*\expandedcolortbl;;\cssrgb\c5882\c5882\c5882;}
+\pard\tx560\tx1120\tx1680\tx2240\tx2800\tx3360\tx3920\tx4480\tx5040\tx5600\tx6160\tx6720\pardirnatural\qc\partightenfactor0
+
+\f0\b\fs23 \cf2 Download & Install}]]></text>
+                        </content>
+                      </layer>
+                    </layerList>
+                  </layer>
+                  <layer id="20DF04B64DF19D04">
+                    <name>NotifMessage</name>
+                    <content xsi:type="Data.PageVectorGroup">
+                      <materialKey>34EFB0C76BAF7577</materialKey>
+                    </content>
+                    <layerList>
+                      <layer id="D08837385E40278D">
+                        <name>NotifMessage</name>
+                        <transform>
+                          <scale>
+                            <x>320</x>
+                            <y>20</y>
+                            <z>1</z>
+                          </scale>
+                          <translate>
+                            <x>966</x>
+                            <y>88</y>
+                          </translate>
+                        </transform>
+                        <content xsi:type="Data.PageTextShape">
+                          <verticalAlignment>Middle</verticalAlignment>
+                          <mediaType>text/rtf</mediaType>
+                          <text><![CDATA[{\rtf1\ansi\ansicpg1252\cocoartf2908
+\cocoatextscaling0\cocoaplatform0{\fonttbl\f0\fnil\fcharset0 SFProText-Regular;}
+{\colortbl;\red255\green255\blue255;\red136\green136\blue136;}
+{\*\expandedcolortbl;;\cssrgb\c60392\c60392\c60392;}
+\pard\tx560\tx1120\tx1680\tx2240\tx2800\tx3360\tx3920\tx4480\tx5040\tx5600\tx6160\tx6720\pardirnatural\partightenfactor0
+
+\f0\fs24 \cf2 Version 0.2.0 is available to download and install.}]]></text>
+                        </content>
+                      </layer>
+                    </layerList>
+                  </layer>
+                  <layer id="4E3A45BC10889135">
+                    <name>NotifTitle</name>
+                    <content xsi:type="Data.PageVectorGroup">
+                      <materialKey>9E4D780D5D828C99</materialKey>
+                    </content>
+                    <layerList>
+                      <layer id="6AC41C0F29849FAA">
+                        <name>NotifTitle</name>
+                        <transform>
+                          <scale>
+                            <x>298</x>
+                            <y>18</y>
+                            <z>1</z>
+                          </scale>
+                          <translate>
+                            <x>966</x>
+                            <y>67</y>
+                          </translate>
+                        </transform>
+                        <content xsi:type="Data.PageTextShape">
+                          <verticalAlignment>Middle</verticalAlignment>
+                          <mediaType>text/rtf</mediaType>
+                          <text><![CDATA[{\rtf1\ansi\ansicpg1252\cocoartf2908
+\cocoatextscaling0\cocoaplatform0{\fonttbl\f0\fnil\fcharset0 SFProText-Semibold;}
+{\colortbl;\red255\green255\blue255;\red217\green217\blue217;}
+{\*\expandedcolortbl;;\cssrgb\c87843\c87843\c87843;}
+\pard\tx560\tx1120\tx1680\tx2240\tx2800\tx3360\tx3920\tx4480\tx5040\tx5600\tx6160\tx6720\pardirnatural\partightenfactor0
+
+\f0\b\fs26 \cf2 Update Available}]]></text>
+                        </content>
+                      </layer>
+                    </layerList>
+                  </layer>
+                  <layer id="BD6DF6C6EA33A4B6">
+                    <name>NotifCloseGlyph</name>
+                    <content xsi:type="Data.PageVectorGroup">
+                      <materialKey>195CEC08F6E8A419</materialKey>
+                    </content>
+                    <layerList>
+                      <layer id="4AE95943F865EB8C">
+                        <name>NotifCloseGlyph</name>
+                        <transform>
+                          <scale>
+                            <x>18</x>
+                            <y>18</y>
+                            <z>1</z>
+                          </scale>
+                          <translate>
+                            <x>1276</x>
+                            <y>65</y>
+                          </translate>
+                        </transform>
+                        <content xsi:type="Data.PageTextShape">
+                          <verticalAlignment>Middle</verticalAlignment>
+                          <mediaType>text/rtf</mediaType>
+                          <text><![CDATA[{\rtf1\ansi\ansicpg1252\cocoartf2908
+\cocoatextscaling0\cocoaplatform0{\fonttbl\f0\fnil\fcharset0 SFProText-Regular;}
+{\colortbl;\red255\green255\blue255;\red136\green136\blue136;}
+{\*\expandedcolortbl;;\cssrgb\c60392\c60392\c60392;}
+\pard\tx560\tx1120\tx1680\tx2240\tx2800\tx3360\tx3920\tx4480\tx5040\tx5600\tx6160\tx6720\pardirnatural\qc\partightenfactor0
+
+\f0\fs20 \cf2 \uc0\u10005 }]]></text>
+                        </content>
+                      </layer>
+                    </layerList>
+                  </layer>
+                  <layer id="9A5F9A875F3ABFB6">
+                    <name>NotifIconGlyph</name>
+                    <content xsi:type="Data.PageVectorGroup">
+                      <materialKey>9934F96B8CBB8A5E</materialKey>
+                    </content>
+                    <layerList>
+                      <layer id="B228DA97500939A9">
+                        <name>NotifIconGlyph</name>
+                        <transform>
+                          <scale>
+                            <x>18</x>
+                            <y>18</y>
+                            <z>1</z>
+                          </scale>
+                          <translate>
+                            <x>938</x>
+                            <y>69</y>
+                          </translate>
+                        </transform>
+                        <content xsi:type="Data.PageTextShape">
+                          <verticalAlignment>Middle</verticalAlignment>
+                          <mediaType>text/rtf</mediaType>
+                          <text><![CDATA[{\rtf1\ansi\ansicpg1252\cocoartf2908
+\cocoatextscaling0\cocoaplatform0{\fonttbl\f0\fnil\fcharset0 SFProText-Semibold;}
+{\colortbl;\red255\green255\blue255;\red120\green162\blue246;}
+{\*\expandedcolortbl;;\cssrgb\c54118\c70588\c97255;}
+\pard\tx560\tx1120\tx1680\tx2240\tx2800\tx3360\tx3920\tx4480\tx5040\tx5600\tx6160\tx6720\pardirnatural\qc\partightenfactor0
+
+\f0\b\fs22 \cf2 \uc0\u8595 }]]></text>
+                        </content>
+                      </layer>
+                    </layerList>
+                  </layer>
+                  <layer id="E46F0677C5E7F81E">
+                    <name>NotifSecondaryBtn</name>
+                    <content xsi:type="Data.PageVectorGroup">
+                      <materialKey>C9FEABDAD1BE81A9</materialKey>
+                    </content>
+                    <layerList>
+                      <layer id="60628B110305B862">
+                        <name>NotifSecondaryBtn</name>
+                        <transform>
+                          <scale>
+                            <x>56</x>
+                            <y>24</y>
+                            <z>1</z>
+                          </scale>
+                          <translate>
+                            <x>1100</x>
+                            <y>118</y>
+                          </translate>
+                        </transform>
+                        <content xsi:type="Data.PageRectangleShape">
+                          <topLeftRadius>5</topLeftRadius>
+                          <topRightRadius>5</topRightRadius>
+                          <bottomLeftRadius>5</bottomLeftRadius>
+                          <bottomRightRadius>5</bottomRightRadius>
+                          <cornerExponent>4</cornerExponent>
+                        </content>
+                      </layer>
+                    </layerList>
+                  </layer>
+                  <layer id="7DE5BB62F92892C8">
+                    <name>NotifPrimaryBtn</name>
+                    <content xsi:type="Data.PageVectorGroup">
+                      <materialKey>F3A3B81872440032</materialKey>
+                    </content>
+                    <layerList>
+                      <layer id="25A74564A1628D80">
+                        <name>NotifPrimaryBtn</name>
+                        <transform>
+                          <scale>
+                            <x>126</x>
+                            <y>24</y>
+                            <z>1</z>
+                          </scale>
+                          <translate>
+                            <x>966</x>
+                            <y>118</y>
+                          </translate>
+                        </transform>
+                        <content xsi:type="Data.PageRectangleShape">
+                          <topLeftRadius>5</topLeftRadius>
+                          <topRightRadius>5</topRightRadius>
+                          <bottomLeftRadius>5</bottomLeftRadius>
+                          <bottomRightRadius>5</bottomRightRadius>
+                          <cornerExponent>4</cornerExponent>
+                        </content>
+                      </layer>
+                    </layerList>
+                  </layer>
+                  <layer id="2BB89B6CC9FBE543">
+                    <name>NotifIconCircle</name>
+                    <content xsi:type="Data.PageVectorGroup">
+                      <materialKey>D65358F9671F49ED</materialKey>
+                    </content>
+                    <layerList>
+                      <layer id="FF2103F2E48508FE">
+                        <name>NotifIconCircle</name>
+                        <transform>
+                          <scale>
+                            <x>18</x>
+                            <y>18</y>
+                            <z>1</z>
+                          </scale>
+                          <translate>
+                            <x>938</x>
+                            <y>69</y>
+                          </translate>
+                        </transform>
+                        <content xsi:type="Data.PageSuperellipseShape">
+                          <exponent>2</exponent>
+                        </content>
+                      </layer>
+                    </layerList>
+                  </layer>
+                  <layer id="1041398F5DA277E6">
+                    <name>NotifCardBg</name>
+                    <content xsi:type="Data.PageVectorGroup">
+                      <materialKey>769BCFD8754BCFB0</materialKey>
+                    </content>
+                    <layerList>
+                      <layer id="EFE738FBF7401351">
+                        <name>NotifCardBg</name>
+                        <transform>
+                          <scale>
+                            <x>382</x>
+                            <y>104</y>
+                            <z>1</z>
+                          </scale>
+                          <translate>
+                            <x>922</x>
+                            <y>54</y>
+                          </translate>
+                        </transform>
+                        <content xsi:type="Data.PageRectangleShape">
+                          <topLeftRadius>6</topLeftRadius>
+                          <topRightRadius>6</topRightRadius>
+                          <bottomLeftRadius>6</bottomLeftRadius>
+                          <bottomRightRadius>6</bottomRightRadius>
+                          <cornerExponent>4</cornerExponent>
+                        </content>
+                      </layer>
+                    </layerList>
+                  </layer>
+                </layerList>
+              </layer>
               <layer id="E5278E15BE20410F">
                 <name>StatusBar</name>
                 <transform>
@@ -6692,6 +7512,101 @@
                 <name>TitleBar</name>
                 <content xsi:type="Data.PageGroup"/>
                 <layerList>
+                  <layer id="E38AFDD1195CE3B4">
+                    <name>UpdateRestartIcon</name>
+                    <content xsi:type="Data.PageVectorGroup">
+                      <materialKey>8C79A84176DC4040</materialKey>
+                    </content>
+                    <layerList>
+                      <layer id="71E191A832C70CCF">
+                        <name>UpdateRestartIcon</name>
+                        <transform>
+                          <scale>
+                            <x>16</x>
+                            <y>24</y>
+                            <z>1</z>
+                          </scale>
+                          <translate>
+                            <x>978</x>
+                            <y>7</y>
+                          </translate>
+                        </transform>
+                        <content xsi:type="Data.PageTextShape">
+                          <verticalAlignment>Middle</verticalAlignment>
+                          <mediaType>text/rtf</mediaType>
+                          <text><![CDATA[{\rtf1\ansi\ansicpg1252\cocoartf2908
+\cocoatextscaling0\cocoaplatform0{\fonttbl\f0\fnil\fcharset0 SFProText-Semibold;}
+{\colortbl;\red255\green255\blue255;\red111\green200\blue119;}
+{\*\expandedcolortbl;;\cssrgb\c49804\c81176\c54118;}
+\pard\tx560\tx1120\tx1680\tx2240\tx2800\tx3360\tx3920\tx4480\tx5040\tx5600\tx6160\tx6720\pardirnatural\qc\partightenfactor0
+
+\f0\b\fs23 \cf2 \uc0\u8635 }]]></text>
+                        </content>
+                      </layer>
+                    </layerList>
+                  </layer>
+                  <layer id="BD556166DB4FDF52">
+                    <name>UpdateRestartTxt</name>
+                    <content xsi:type="Data.PageVectorGroup">
+                      <materialKey>BEF5B8AD0C8D202C</materialKey>
+                    </content>
+                    <layerList>
+                      <layer id="FCF9BDD8C11FD392">
+                        <name>UpdateRestartTxt</name>
+                        <transform>
+                          <scale>
+                            <x>102</x>
+                            <y>24</y>
+                            <z>1</z>
+                          </scale>
+                          <translate>
+                            <x>994</x>
+                            <y>7</y>
+                          </translate>
+                        </transform>
+                        <content xsi:type="Data.PageTextShape">
+                          <verticalAlignment>Middle</verticalAlignment>
+                          <mediaType>text/rtf</mediaType>
+                          <text><![CDATA[{\rtf1\ansi\ansicpg1252\cocoartf2908
+\cocoatextscaling0\cocoaplatform0{\fonttbl\f0\fnil\fcharset0 SFProText-Medium;}
+{\colortbl;\red255\green255\blue255;\red217\green217\blue217;}
+{\*\expandedcolortbl;;\cssrgb\c87843\c87843\c87843;}
+\pard\tx560\tx1120\tx1680\tx2240\tx2800\tx3360\tx3920\tx4480\tx5040\tx5600\tx6160\tx6720\pardirnatural\qc\partightenfactor0
+
+\f0\fs23 \cf2 Update & Restart}]]></text>
+                        </content>
+                      </layer>
+                    </layerList>
+                  </layer>
+                  <layer id="71737C7ED32DA548">
+                    <name>UpdateRestartBtn</name>
+                    <content xsi:type="Data.PageVectorGroup">
+                      <materialKey>8C0FBD083052ABB6</materialKey>
+                    </content>
+                    <layerList>
+                      <layer id="CC31C686345FED5C">
+                        <name>UpdateRestartBtn</name>
+                        <transform>
+                          <scale>
+                            <x>134</x>
+                            <y>24</y>
+                            <z>1</z>
+                          </scale>
+                          <translate>
+                            <x>970</x>
+                            <y>7</y>
+                          </translate>
+                        </transform>
+                        <content xsi:type="Data.PageRectangleShape">
+                          <topLeftRadius>5</topLeftRadius>
+                          <topRightRadius>5</topRightRadius>
+                          <bottomLeftRadius>5</bottomLeftRadius>
+                          <bottomRightRadius>5</bottomRightRadius>
+                          <cornerExponent>4</cornerExponent>
+                        </content>
+                      </layer>
+                    </layerList>
+                  </layer>
                   <layer id="8759294148B142A1">
                     <name>RightToggleGlyph</name>
                     <content xsi:type="Data.PageVectorGroup">
@@ -7278,6 +8193,322 @@
             <name>Window_light</name>
             <content xsi:type="Data.PageGroup"/>
             <layerList>
+              <layer id="38DDFB97818D564C">
+                <name>UpdateNotification</name>
+                <content xsi:type="Data.PageGroup"/>
+                <layerList>
+                  <layer id="DB5E2499FB93048C">
+                    <name>NotifSecondaryTxt</name>
+                    <content xsi:type="Data.PageVectorGroup">
+                      <materialKey>B383280BC5EC1967</materialKey>
+                    </content>
+                    <layerList>
+                      <layer id="62F2B579FBD89279">
+                        <name>NotifSecondaryTxt</name>
+                        <transform>
+                          <scale>
+                            <x>56</x>
+                            <y>24</y>
+                            <z>1</z>
+                          </scale>
+                          <translate>
+                            <x>1100</x>
+                            <y>118</y>
+                          </translate>
+                        </transform>
+                        <content xsi:type="Data.PageTextShape">
+                          <verticalAlignment>Middle</verticalAlignment>
+                          <mediaType>text/rtf</mediaType>
+                          <text><![CDATA[{\rtf1\ansi\ansicpg1252\cocoartf2908
+\cocoatextscaling0\cocoaplatform0{\fonttbl\f0\fnil\fcharset0 SFProText-Medium;}
+{\colortbl;\red255\green255\blue255;\red42\green44\blue51;}
+{\*\expandedcolortbl;;\cssrgb\c21961\c22745\c25882;}
+\pard\tx560\tx1120\tx1680\tx2240\tx2800\tx3360\tx3920\tx4480\tx5040\tx5600\tx6160\tx6720\pardirnatural\qc\partightenfactor0
+
+\f0\fs23 \cf2 Later}]]></text>
+                        </content>
+                      </layer>
+                    </layerList>
+                  </layer>
+                  <layer id="3353C749F990C089">
+                    <name>NotifPrimaryTxt</name>
+                    <content xsi:type="Data.PageVectorGroup">
+                      <materialKey>2E1581FBD0A62BFD</materialKey>
+                    </content>
+                    <layerList>
+                      <layer id="D73B8611B70D4FEF">
+                        <name>NotifPrimaryTxt</name>
+                        <transform>
+                          <scale>
+                            <x>126</x>
+                            <y>24</y>
+                            <z>1</z>
+                          </scale>
+                          <translate>
+                            <x>966</x>
+                            <y>118</y>
+                          </translate>
+                        </transform>
+                        <content xsi:type="Data.PageTextShape">
+                          <verticalAlignment>Middle</verticalAlignment>
+                          <mediaType>text/rtf</mediaType>
+                          <text><![CDATA[{\rtf1\ansi\ansicpg1252\cocoartf2908
+\cocoatextscaling0\cocoaplatform0{\fonttbl\f0\fnil\fcharset0 SFProText-Semibold;}
+{\colortbl;\red255\green255\blue255;\red255\green255\blue255;}
+{\*\expandedcolortbl;;\cssrgb\c100000\c100000\c100000;}
+\pard\tx560\tx1120\tx1680\tx2240\tx2800\tx3360\tx3920\tx4480\tx5040\tx5600\tx6160\tx6720\pardirnatural\qc\partightenfactor0
+
+\f0\b\fs23 \cf2 Download & Install}]]></text>
+                        </content>
+                      </layer>
+                    </layerList>
+                  </layer>
+                  <layer id="2135EC577A187DAF">
+                    <name>NotifMessage</name>
+                    <content xsi:type="Data.PageVectorGroup">
+                      <materialKey>76F0F85A21ECBBBC</materialKey>
+                    </content>
+                    <layerList>
+                      <layer id="38F37DDC77170AF9">
+                        <name>NotifMessage</name>
+                        <transform>
+                          <scale>
+                            <x>320</x>
+                            <y>20</y>
+                            <z>1</z>
+                          </scale>
+                          <translate>
+                            <x>966</x>
+                            <y>88</y>
+                          </translate>
+                        </transform>
+                        <content xsi:type="Data.PageTextShape">
+                          <verticalAlignment>Middle</verticalAlignment>
+                          <mediaType>text/rtf</mediaType>
+                          <text><![CDATA[{\rtf1\ansi\ansicpg1252\cocoartf2908
+\cocoatextscaling0\cocoaplatform0{\fonttbl\f0\fnil\fcharset0 SFProText-Regular;}
+{\colortbl;\red255\green255\blue255;\red106\green108\blue121;}
+{\*\expandedcolortbl;;\cssrgb\c49020\c50196\c54902;}
+\pard\tx560\tx1120\tx1680\tx2240\tx2800\tx3360\tx3920\tx4480\tx5040\tx5600\tx6160\tx6720\pardirnatural\partightenfactor0
+
+\f0\fs24 \cf2 Version 0.2.0 is available to download and install.}]]></text>
+                        </content>
+                      </layer>
+                    </layerList>
+                  </layer>
+                  <layer id="86E04D6796D0E6D">
+                    <name>NotifTitle</name>
+                    <content xsi:type="Data.PageVectorGroup">
+                      <materialKey>49EF01E1ED3C3D84</materialKey>
+                    </content>
+                    <layerList>
+                      <layer id="E610A618EDF603FA">
+                        <name>NotifTitle</name>
+                        <transform>
+                          <scale>
+                            <x>298</x>
+                            <y>18</y>
+                            <z>1</z>
+                          </scale>
+                          <translate>
+                            <x>966</x>
+                            <y>67</y>
+                          </translate>
+                        </transform>
+                        <content xsi:type="Data.PageTextShape">
+                          <verticalAlignment>Middle</verticalAlignment>
+                          <mediaType>text/rtf</mediaType>
+                          <text><![CDATA[{\rtf1\ansi\ansicpg1252\cocoartf2908
+\cocoatextscaling0\cocoaplatform0{\fonttbl\f0\fnil\fcharset0 SFProText-Semibold;}
+{\colortbl;\red255\green255\blue255;\red42\green44\blue51;}
+{\*\expandedcolortbl;;\cssrgb\c21961\c22745\c25882;}
+\pard\tx560\tx1120\tx1680\tx2240\tx2800\tx3360\tx3920\tx4480\tx5040\tx5600\tx6160\tx6720\pardirnatural\partightenfactor0
+
+\f0\b\fs26 \cf2 Update Available}]]></text>
+                        </content>
+                      </layer>
+                    </layerList>
+                  </layer>
+                  <layer id="858DA1F93295B23A">
+                    <name>NotifCloseGlyph</name>
+                    <content xsi:type="Data.PageVectorGroup">
+                      <materialKey>F4D95EBC8EBD0198</materialKey>
+                    </content>
+                    <layerList>
+                      <layer id="BB7D3E87AB802032">
+                        <name>NotifCloseGlyph</name>
+                        <transform>
+                          <scale>
+                            <x>18</x>
+                            <y>18</y>
+                            <z>1</z>
+                          </scale>
+                          <translate>
+                            <x>1276</x>
+                            <y>65</y>
+                          </translate>
+                        </transform>
+                        <content xsi:type="Data.PageTextShape">
+                          <verticalAlignment>Middle</verticalAlignment>
+                          <mediaType>text/rtf</mediaType>
+                          <text><![CDATA[{\rtf1\ansi\ansicpg1252\cocoartf2908
+\cocoatextscaling0\cocoaplatform0{\fonttbl\f0\fnil\fcharset0 SFProText-Regular;}
+{\colortbl;\red255\green255\blue255;\red106\green108\blue121;}
+{\*\expandedcolortbl;;\cssrgb\c49020\c50196\c54902;}
+\pard\tx560\tx1120\tx1680\tx2240\tx2800\tx3360\tx3920\tx4480\tx5040\tx5600\tx6160\tx6720\pardirnatural\qc\partightenfactor0
+
+\f0\fs20 \cf2 \uc0\u10005 }]]></text>
+                        </content>
+                      </layer>
+                    </layerList>
+                  </layer>
+                  <layer id="26BBFDB597189B72">
+                    <name>NotifIconGlyph</name>
+                    <content xsi:type="Data.PageVectorGroup">
+                      <materialKey>581EB88D2370FB6A</materialKey>
+                    </content>
+                    <layerList>
+                      <layer id="69F72B69FC848314">
+                        <name>NotifIconGlyph</name>
+                        <transform>
+                          <scale>
+                            <x>18</x>
+                            <y>18</y>
+                            <z>1</z>
+                          </scale>
+                          <translate>
+                            <x>938</x>
+                            <y>69</y>
+                          </translate>
+                        </transform>
+                        <content xsi:type="Data.PageTextShape">
+                          <verticalAlignment>Middle</verticalAlignment>
+                          <mediaType>text/rtf</mediaType>
+                          <text><![CDATA[{\rtf1\ansi\ansicpg1252\cocoartf2908
+\cocoatextscaling0\cocoaplatform0{\fonttbl\f0\fnil\fcharset0 SFProText-Semibold;}
+{\colortbl;\red255\green255\blue255;\red74\green95\blue219;}
+{\*\expandedcolortbl;;\cssrgb\c36078\c47059\c88627;}
+\pard\tx560\tx1120\tx1680\tx2240\tx2800\tx3360\tx3920\tx4480\tx5040\tx5600\tx6160\tx6720\pardirnatural\qc\partightenfactor0
+
+\f0\b\fs22 \cf2 \uc0\u8595 }]]></text>
+                        </content>
+                      </layer>
+                    </layerList>
+                  </layer>
+                  <layer id="4BB26DD7964CCEB">
+                    <name>NotifSecondaryBtn</name>
+                    <content xsi:type="Data.PageVectorGroup">
+                      <materialKey>4F2AFB3B2D619CC7</materialKey>
+                    </content>
+                    <layerList>
+                      <layer id="CF6733DE539E7531">
+                        <name>NotifSecondaryBtn</name>
+                        <transform>
+                          <scale>
+                            <x>56</x>
+                            <y>24</y>
+                            <z>1</z>
+                          </scale>
+                          <translate>
+                            <x>1100</x>
+                            <y>118</y>
+                          </translate>
+                        </transform>
+                        <content xsi:type="Data.PageRectangleShape">
+                          <topLeftRadius>5</topLeftRadius>
+                          <topRightRadius>5</topRightRadius>
+                          <bottomLeftRadius>5</bottomLeftRadius>
+                          <bottomRightRadius>5</bottomRightRadius>
+                          <cornerExponent>4</cornerExponent>
+                        </content>
+                      </layer>
+                    </layerList>
+                  </layer>
+                  <layer id="87C73732D55EF86">
+                    <name>NotifPrimaryBtn</name>
+                    <content xsi:type="Data.PageVectorGroup">
+                      <materialKey>3446D78199D30384</materialKey>
+                    </content>
+                    <layerList>
+                      <layer id="BD88B5722DFCC939">
+                        <name>NotifPrimaryBtn</name>
+                        <transform>
+                          <scale>
+                            <x>126</x>
+                            <y>24</y>
+                            <z>1</z>
+                          </scale>
+                          <translate>
+                            <x>966</x>
+                            <y>118</y>
+                          </translate>
+                        </transform>
+                        <content xsi:type="Data.PageRectangleShape">
+                          <topLeftRadius>5</topLeftRadius>
+                          <topRightRadius>5</topRightRadius>
+                          <bottomLeftRadius>5</bottomLeftRadius>
+                          <bottomRightRadius>5</bottomRightRadius>
+                          <cornerExponent>4</cornerExponent>
+                        </content>
+                      </layer>
+                    </layerList>
+                  </layer>
+                  <layer id="91A80CA1602F8A10">
+                    <name>NotifIconCircle</name>
+                    <content xsi:type="Data.PageVectorGroup">
+                      <materialKey>33026C855464152E</materialKey>
+                    </content>
+                    <layerList>
+                      <layer id="A4C618A02907120F">
+                        <name>NotifIconCircle</name>
+                        <transform>
+                          <scale>
+                            <x>18</x>
+                            <y>18</y>
+                            <z>1</z>
+                          </scale>
+                          <translate>
+                            <x>938</x>
+                            <y>69</y>
+                          </translate>
+                        </transform>
+                        <content xsi:type="Data.PageSuperellipseShape">
+                          <exponent>2</exponent>
+                        </content>
+                      </layer>
+                    </layerList>
+                  </layer>
+                  <layer id="EA63EAA57B2A57EB">
+                    <name>NotifCardBg</name>
+                    <content xsi:type="Data.PageVectorGroup">
+                      <materialKey>6A1B9E9B016D8349</materialKey>
+                    </content>
+                    <layerList>
+                      <layer id="7927337B4A287471">
+                        <name>NotifCardBg</name>
+                        <transform>
+                          <scale>
+                            <x>382</x>
+                            <y>104</y>
+                            <z>1</z>
+                          </scale>
+                          <translate>
+                            <x>922</x>
+                            <y>54</y>
+                          </translate>
+                        </transform>
+                        <content xsi:type="Data.PageRectangleShape">
+                          <topLeftRadius>6</topLeftRadius>
+                          <topRightRadius>6</topRightRadius>
+                          <bottomLeftRadius>6</bottomLeftRadius>
+                          <bottomRightRadius>6</bottomRightRadius>
+                          <cornerExponent>4</cornerExponent>
+                        </content>
+                      </layer>
+                    </layerList>
+                  </layer>
+                </layerList>
+              </layer>
               <layer id="6171F2C2BF464441">
                 <name>StatusBar</name>
                 <transform>
@@ -10270,6 +11501,101 @@
                 <name>TitleBar</name>
                 <content xsi:type="Data.PageGroup"/>
                 <layerList>
+                  <layer id="E296B5B3EEE61755">
+                    <name>UpdateRestartIcon</name>
+                    <content xsi:type="Data.PageVectorGroup">
+                      <materialKey>4F4D49A82412733B</materialKey>
+                    </content>
+                    <layerList>
+                      <layer id="7239232A22ABF8CB">
+                        <name>UpdateRestartIcon</name>
+                        <transform>
+                          <scale>
+                            <x>16</x>
+                            <y>24</y>
+                            <z>1</z>
+                          </scale>
+                          <translate>
+                            <x>978</x>
+                            <y>7</y>
+                          </translate>
+                        </transform>
+                        <content xsi:type="Data.PageTextShape">
+                          <verticalAlignment>Middle</verticalAlignment>
+                          <mediaType>text/rtf</mediaType>
+                          <text><![CDATA[{\rtf1\ansi\ansicpg1252\cocoartf2908
+\cocoatextscaling0\cocoaplatform0{\fonttbl\f0\fnil\fcharset0 SFProText-Semibold;}
+{\colortbl;\red255\green255\blue255;\red71\green141\blue73;}
+{\*\expandedcolortbl;;\cssrgb\c33725\c61176\c35686;}
+\pard\tx560\tx1120\tx1680\tx2240\tx2800\tx3360\tx3920\tx4480\tx5040\tx5600\tx6160\tx6720\pardirnatural\qc\partightenfactor0
+
+\f0\b\fs23 \cf2 \uc0\u8635 }]]></text>
+                        </content>
+                      </layer>
+                    </layerList>
+                  </layer>
+                  <layer id="187090EA4F282384">
+                    <name>UpdateRestartTxt</name>
+                    <content xsi:type="Data.PageVectorGroup">
+                      <materialKey>D237AEEB63AFF4A5</materialKey>
+                    </content>
+                    <layerList>
+                      <layer id="1FA5918A48E7DBEA">
+                        <name>UpdateRestartTxt</name>
+                        <transform>
+                          <scale>
+                            <x>102</x>
+                            <y>24</y>
+                            <z>1</z>
+                          </scale>
+                          <translate>
+                            <x>994</x>
+                            <y>7</y>
+                          </translate>
+                        </transform>
+                        <content xsi:type="Data.PageTextShape">
+                          <verticalAlignment>Middle</verticalAlignment>
+                          <mediaType>text/rtf</mediaType>
+                          <text><![CDATA[{\rtf1\ansi\ansicpg1252\cocoartf2908
+\cocoatextscaling0\cocoaplatform0{\fonttbl\f0\fnil\fcharset0 SFProText-Medium;}
+{\colortbl;\red255\green255\blue255;\red42\green44\blue51;}
+{\*\expandedcolortbl;;\cssrgb\c21961\c22745\c25882;}
+\pard\tx560\tx1120\tx1680\tx2240\tx2800\tx3360\tx3920\tx4480\tx5040\tx5600\tx6160\tx6720\pardirnatural\qc\partightenfactor0
+
+\f0\fs23 \cf2 Update & Restart}]]></text>
+                        </content>
+                      </layer>
+                    </layerList>
+                  </layer>
+                  <layer id="9BA9FF11A058DFAD">
+                    <name>UpdateRestartBtn</name>
+                    <content xsi:type="Data.PageVectorGroup">
+                      <materialKey>F8B6DBC004E884D2</materialKey>
+                    </content>
+                    <layerList>
+                      <layer id="418C5D23559526F1">
+                        <name>UpdateRestartBtn</name>
+                        <transform>
+                          <scale>
+                            <x>134</x>
+                            <y>24</y>
+                            <z>1</z>
+                          </scale>
+                          <translate>
+                            <x>970</x>
+                            <y>7</y>
+                          </translate>
+                        </transform>
+                        <content xsi:type="Data.PageRectangleShape">
+                          <topLeftRadius>5</topLeftRadius>
+                          <topRightRadius>5</topRightRadius>
+                          <bottomLeftRadius>5</bottomLeftRadius>
+                          <bottomRightRadius>5</bottomRightRadius>
+                          <cornerExponent>4</cornerExponent>
+                        </content>
+                      </layer>
+                    </layerList>
+                  </layer>
                   <layer id="B57884625B58A676">
                     <name>RightToggleGlyph</name>
                     <content xsi:type="Data.PageVectorGroup">

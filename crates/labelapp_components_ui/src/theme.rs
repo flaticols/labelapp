@@ -177,6 +177,7 @@ pub struct AppTokens {
     pub hover_row_bg: Hsla,
     pub success: Hsla,
     pub warning: Hsla,
+    pub info: Hsla,
     pub danger: Hsla,
     pub mono_font: SharedString,
 }
@@ -208,6 +209,7 @@ impl AppTokens {
                 hover_row_bg: rgb(0x222222).into(),
                 success: rgb(0x7fcf8a).into(),
                 warning: rgb(0xe8b44f).into(),
+                info: rgb(0x8ab4f8).into(),
                 danger: rgb(0xff8a80).into(),
                 mono_font: theme.mono_font_family.clone(),
             }
@@ -235,6 +237,7 @@ impl AppTokens {
                 hover_row_bg: rgb(0xe2e3e6).into(),
                 success: rgb(0x569c5b).into(),
                 warning: rgb(0xc18401).into(),
+                info: rgb(0x5c78e2).into(),
                 danger: rgb(0xd3604f).into(),
                 mono_font: theme.mono_font_family.clone(),
             }

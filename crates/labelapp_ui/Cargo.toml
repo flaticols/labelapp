@@ -8,6 +8,7 @@ license.workspace = true
 gpui-kit.workspace = true
 labelapp_core.workspace = true
 labelapp_printer.workspace = true
+labelapp_updater.workspace = true
 labelapp_components_ui.workspace = true
 ptouch-core.workspace = true
 ptouch-render.workspace = true

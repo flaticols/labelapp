@@ -50,6 +50,10 @@ fn default_haptic_feedback() -> bool {
     true
 }
 
+fn default_auto_check_updates() -> bool {
+    true
+}
+
 #[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]
 pub struct AppConfig {
     pub offline_tape: TapeSpec,
@@ -59,6 +63,10 @@ pub struct AppConfig {
     pub ui_typography: UiTypography,
     #[serde(default = "default_haptic_feedback")]
     pub haptic_feedback: bool,
+    #[serde(default = "default_auto_check_updates")]
+    pub auto_check_updates: bool,
+    #[serde(default)]
+    pub skipped_update_version: Option<String>,
 }
 
 impl Default for AppConfig {
@@ -69,6 +77,8 @@ impl Default for AppConfig {
             show_right_inspector: true,
             ui_typography: UiTypography::default(),
             haptic_feedback: true,
+            auto_check_updates: true,
+            skipped_update_version: None,
         }
     }
 }
@@ -556,6 +566,8 @@ mod tests {
         }"#;
         let config: AppConfig = serde_json::from_str(legacy).unwrap();
         assert!(config.haptic_feedback);
+        assert!(config.auto_check_updates);
+        assert!(config.skipped_update_version.is_none());
     }
 
     #[test]

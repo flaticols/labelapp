@@ -505,6 +505,13 @@ fn build_sections_inner(
             |_, _, cx| crate::settings::open_settings(cx),
         ),
         entry(
+            "Check for Updates…",
+            None,
+            IconName::RefreshCw,
+            &["update", "version", "release", "github", "upgrade"],
+            |this, w, cx| this.check_for_updates(true, w, cx),
+        ),
+        entry(
             "Keyboard Shortcuts & Gestures",
             Some("⌘/"),
             IconName::Keyboard,

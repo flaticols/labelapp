@@ -3948,6 +3948,7 @@ dependencies = [
  "labelapp_core",
  "labelapp_printer",
  "labelapp_ui",
+ "labelapp_updater",
  "serde_json",
 ]
 
@@ -4005,11 +4006,26 @@ dependencies = [
  "labelapp_components_ui",
  "labelapp_core",
  "labelapp_printer",
+ "labelapp_updater",
  "log",
  "ptouch-core",
  "ptouch-render",
  "rfd",
  "smallvec",
+]
+
+[[package]]
+name = "labelapp_updater"
+version = "0.1.0"
+dependencies = [
+ "async-channel",
+ "directories",
+ "log",
+ "semver",
+ "serde",
+ "serde_json",
+ "sha2 0.10.9",
+ "thiserror 2.0.21",
 ]
 
 [[package]]

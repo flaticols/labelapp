@@ -36,6 +36,16 @@ pub(crate) enum Command {
         #[command(flatten)]
         label: LabelArgs,
     },
+    /// Internal helper spawned before quitting to swap in a staged macOS bundle update.
+    #[command(hide = true)]
+    ApplyUpdate {
+        #[arg(long)]
+        pid: u32,
+        #[arg(long)]
+        source: PathBuf,
+        #[arg(long)]
+        target: PathBuf,
+    },
 }
 
 #[derive(Args)]
@@ -104,6 +114,14 @@ impl Command {
             }
             Self::Render { label, output } => render_png(&label.design()?, &output),
             Self::Print { label } => print(&label.design()?),
+            Self::ApplyUpdate {
+                pid,
+                source,
+                target,
+            } => {
+                labelapp_updater::apply_staged_update(pid, &source, &target)?;
+                Ok(())
+            }
         }
     }
 }

@@ -19,6 +19,7 @@ gpui_kit::actions!(
     labelapp_menu,
     [
         About,
+        CheckForUpdates,
         OpenSettings,
         Hide,
         HideOthers,
@@ -146,6 +147,11 @@ pub fn init(cx: &mut App) {
             view.open_about_dialog(window, cx);
         });
     });
+    cx.on_action(|_: &CheckForUpdates, cx| {
+        with_or_open_main_view(cx, |view, window, cx| {
+            view.check_for_updates(true, window, cx);
+        });
+    });
     cx.on_action(|_: &OpenSettings, cx| {
         crate::settings::open_settings(cx);
     });
@@ -238,6 +244,7 @@ pub fn build_menus(state: MenuState) -> Vec<Menu> {
     vec![
         Menu::new("LabelApp").items([
             MenuItem::action("About LabelApp", About),
+            MenuItem::action("Check for Updates…", CheckForUpdates),
             MenuItem::separator(),
             MenuItem::action("Settings…", OpenSettings),
             MenuItem::separator(),
@@ -371,6 +378,7 @@ mod tests {
             item_names(&menus[0].items),
             vec![
                 "About LabelApp",
+                "Check for Updates…",
                 "Settings…",
                 "Services",
                 "Hide LabelApp",
@@ -380,7 +388,7 @@ mod tests {
             ]
         );
         assert!(matches!(
-            menus[0].items[4],
+            menus[0].items[5],
             MenuItem::SystemMenu(ref os) if os.menu_type == SystemMenuType::Services
         ));
 

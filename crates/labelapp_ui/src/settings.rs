@@ -220,6 +220,36 @@ fn appearance_page(store: &LocalStore, cx: &App) -> SettingPage {
     )
     .default_value(DEFAULT_UI_FONT_SIZE.to_string());
 
+    let auto_update_read = store.clone();
+    let auto_update_write = store.clone();
+    let auto_update_field = SettingField::switch(
+        move |cx| read_config(&auto_update_read, cx).auto_check_updates,
+        move |enabled, cx| {
+            change_config(&auto_update_write, cx, |config| {
+                config.auto_check_updates = enabled;
+            });
+        },
+    )
+    .default_value(true);
+    let check_now_field = SettingField::render(move |options, _, _| {
+        Button::new("check-updates-now")
+            .outline()
+            .icon(IconName::RefreshCw)
+            .label("Check Now")
+            .with_size(options.size())
+            .disabled(options.is_disabled())
+            .on_click(move |_, _, cx| {
+                cx.defer(|cx| {
+                    if let Some(view) = crate::menu::main_view(cx) {
+                        view.update(cx, |view, cx| {
+                            view.updater.check_for_updates(true);
+                            cx.notify();
+                        });
+                    }
+                });
+            })
+    });
+
     SettingPage::new("Appearance")
         .description("Change the app interface without changing label artwork or printed text.")
         .group(
@@ -236,6 +266,19 @@ fn appearance_page(store: &LocalStore, cx: &App) -> SettingPage {
                 .items([SettingItem::new("Haptic Feedback", haptics_field).description(
                     "Play subtle Force Touch trackpad detents on zoom snaps, slider ticks, gestures, and prints.",
                 )]),
+        )
+        .group(
+            SettingGroup::new()
+                .title("Software Updates")
+                .items([
+                    SettingItem::new("Check for Updates Automatically", auto_update_field)
+                        .description("Check GitHub Releases on launch for newer signed LabelApp builds."),
+                    SettingItem::new(
+                        format!("LabelApp v{}", labelapp_updater::current_app_version()),
+                        check_now_field,
+                    )
+                    .description("Check GitHub Releases right now."),
+                ]),
         )
 }
 
