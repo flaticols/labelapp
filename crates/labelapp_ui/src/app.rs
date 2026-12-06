@@ -1,10 +1,11 @@
+use crate::label_set::{LabelSet, MAX_LABELS};
 use crate::palette::open_command_palette;
 use crate::placeholders::placeholder_content;
 use crate::sidebar::{render_right_sidebar, render_sidebar};
 use gpui_kit::assets::IconName;
 use gpui_kit::base::ElementExt as _;
 use gpui_kit::component::IndexPath;
-use gpui_kit::component::button::{Button, ButtonVariants as _};
+use gpui_kit::component::button::{Button, ButtonVariant, ButtonVariants as _};
 use gpui_kit::component::input::{Input, InputEvent, InputState, TextareaState};
 use gpui_kit::component::notification::{Notification, NotificationType};
 use gpui_kit::component::resizable::{HandleEdge, resize_handle};
@@ -40,6 +41,7 @@ gpui_kit::actions!(
     labelapp,
     [
         PrintLabel,
+        DuplicateLabel,
         SaveTemplate,
         ExportPng,
         RefreshPrinter,
@@ -86,6 +88,7 @@ gpui_kit::actions!(
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
 pub enum SidebarTab {
     Blocks,
+    Labels,
     Library,
 }
 
@@ -156,7 +159,7 @@ pub struct LabelAppView {
     pub store: LocalStore,
     pub config: AppConfig,
 
-    pub design: LabelDesign,
+    pub(crate) label_set: LabelSet,
     pub batch: BatchSpec,
     pub batch_labels: Vec<LabelDesign>,
     pub batch_error: Option<String>,
@@ -295,7 +298,7 @@ impl LabelAppView {
             focus_handle: cx.focus_handle(),
             store,
             config,
-            design,
+            label_set: LabelSet::new(design),
             batch,
             batch_labels,
             batch_error: None,
@@ -455,6 +458,104 @@ impl LabelAppView {
         self.pending_print.is_some()
     }
 
+    pub fn design(&self) -> &LabelDesign {
+        self.label_set.active()
+    }
+
+    fn design_mut(&mut self) -> &mut LabelDesign {
+        self.label_set.active_mut()
+    }
+
+    fn sync_active_label(&mut self, window: &mut Window, cx: &mut Context<Self>) {
+        self.selected_block_id = self.design().blocks.first().map_or(0, |block| block.id);
+        self.block_focus_handles.borrow_mut().clear();
+        self.batch_preview_index = 0;
+        self.sync_window_title(window);
+        self.sync_inputs_from_selection(window, cx);
+        self.recompute_batch_and_preview(window, cx);
+    }
+
+    pub(crate) fn select_label(&mut self, index: usize, window: &mut Window, cx: &mut Context<Self>) {
+        if self.label_set.select(index) {
+            self.sync_active_label(window, cx);
+        }
+    }
+
+    pub(crate) fn add_label(&mut self, window: &mut Window, cx: &mut Context<Self>) {
+        if self
+            .label_set
+            .add(|name| self.templates.iter().any(|template| template.name == name))
+        {
+            self.sync_active_label(window, cx);
+        }
+    }
+
+    pub(crate) fn duplicate_label(&mut self, window: &mut Window, cx: &mut Context<Self>) {
+        if window.has_active_dialog(cx) {
+            return;
+        }
+        if !self
+            .label_set
+            .duplicate(|name| self.templates.iter().any(|template| template.name == name))
+        {
+            window.push_notification(
+                Notification::new()
+                    .title("Label Set Full")
+                    .message(format!("A set holds at most {MAX_LABELS} labels."))
+                    .with_type(NotificationType::Warning),
+                cx,
+            );
+            return;
+        }
+        self.sidebar_tab = SidebarTab::Labels;
+        if !self.config.show_left_sidebar {
+            self.toggle_sidebar(cx);
+        }
+        self.sync_active_label(window, cx);
+    }
+
+    pub(crate) fn confirm_remove_label(&mut self, window: &mut Window, cx: &mut Context<Self>) {
+        if self.label_set.labels().len() <= 1 || window.has_active_dialog(cx) {
+            return;
+        }
+        let index = self.label_set.active_index();
+        let description = format!(
+            "Remove label {} from the set? Unsaved edits to this label will be lost.",
+            index + 1
+        );
+        let view = cx.entity().downgrade();
+        window.open_alert_dialog(cx, move |dialog, _, _| {
+            let view = view.clone();
+            dialog
+                .confirm()
+                .title("Remove Label?")
+                .description(description.clone())
+                .ok_text("Remove")
+                .ok_variant(ButtonVariant::Danger)
+                .on_ok(move |_, window, cx| {
+                    let _ = view.update(cx, |this, cx| {
+                        if this.label_set.active_index() == index && this.label_set.remove() {
+                            this.sync_active_label(window, cx);
+                        }
+                    });
+                    true
+                })
+        });
+    }
+
+    pub(crate) fn move_label(&mut self, delta: isize, cx: &mut Context<Self>) {
+        if self.label_set.move_active(delta) {
+            cx.notify();
+        }
+    }
+
+    pub(crate) fn print_count(&self) -> Result<usize, String> {
+        if let Some(error) = &self.batch_error {
+            return Err(error.clone());
+        }
+        self.label_set.print_count(self.batch_labels.len())
+    }
+
     pub fn active_device_info(&self) -> ptouch_core::device::DeviceInfo {
         self.printer
             .as_ref()
@@ -463,7 +564,7 @@ impl LabelAppView {
     }
 
     pub fn selected_block(&self) -> Option<&LabelBlock> {
-        self.design
+        self.design()
             .blocks
             .iter()
             .find(|b| b.id == self.selected_block_id)
@@ -471,11 +572,11 @@ impl LabelAppView {
 
     fn selected_block_mut(&mut self) -> Option<&mut LabelBlock> {
         let id = self.selected_block_id;
-        self.design.blocks.iter_mut().find(|b| b.id == id)
+        self.design_mut().blocks.iter_mut().find(|b| b.id == id)
     }
 
     pub fn select_block(&mut self, id: u64, window: &mut Window, cx: &mut Context<Self>) {
-        if !self.design.blocks.iter().any(|block| block.id == id) {
+        if !self.design().blocks.iter().any(|block| block.id == id) {
             return;
         }
         self.selected_block_id = id;
@@ -494,7 +595,7 @@ impl LabelAppView {
         window: &mut Window,
         cx: &mut Context<Self>,
     ) {
-        let id = self.design.add_block(kind);
+        let id = self.design_mut().add_block(kind);
         self.select_block(id, window, cx);
         self.recompute_batch_and_preview(window, cx);
     }
@@ -507,27 +608,27 @@ impl LabelAppView {
         cx: &mut Context<Self>,
     ) {
         let target = index as isize + delta;
-        if target < 0 || target as usize >= self.design.blocks.len() {
+        if target < 0 || target as usize >= self.design().blocks.len() {
             return;
         }
-        self.design.blocks.swap(index, target as usize);
+        self.design_mut().blocks.swap(index, target as usize);
         self.recompute_batch_and_preview(window, cx);
     }
 
     pub fn toggle_block_enabled(&mut self, id: u64, window: &mut Window, cx: &mut Context<Self>) {
-        if let Some(blk) = self.design.blocks.iter_mut().find(|b| b.id == id) {
+        if let Some(blk) = self.design_mut().blocks.iter_mut().find(|b| b.id == id) {
             blk.enabled = !blk.enabled;
             self.recompute_batch_and_preview(window, cx);
         }
     }
 
     pub fn remove_block(&mut self, id: u64, window: &mut Window, cx: &mut Context<Self>) {
-        if self.design.blocks.len() <= 1 {
+        if self.design().blocks.len() <= 1 {
             return;
         }
-        self.design.blocks.retain(|b| b.id != id);
+        self.design_mut().blocks.retain(|b| b.id != id);
         if self.selected_block_id == id {
-            self.selected_block_id = self.design.blocks.first().map(|b| b.id).unwrap_or(0);
+            self.selected_block_id = self.design().blocks.first().map(|b| b.id).unwrap_or(0);
             self.sync_inputs_from_selection(window, cx);
         }
         self.recompute_batch_and_preview(window, cx);
@@ -539,7 +640,8 @@ impl LabelAppView {
         window: &mut Window,
         cx: &mut Context<Self>,
     ) {
-        f(&mut self.design);
+        f(self.design_mut());
+        self.label_set.sync_print_setup();
         self.recompute_batch_and_preview(window, cx);
     }
 
@@ -807,7 +909,7 @@ impl LabelAppView {
     }
 
     fn recompute_batch_and_preview(&mut self, window: &mut Window, cx: &mut Context<Self>) {
-        match self.batch.expand(&self.design) {
+        match self.batch.expand(self.design()) {
             Ok(labels) => {
                 self.batch_labels = labels;
                 self.batch_error = None;
@@ -817,7 +919,7 @@ impl LabelAppView {
             }
             Err(err) => {
                 self.batch_error = Some(err.to_string());
-                self.batch_labels = vec![self.design.clone()];
+                self.batch_labels = vec![self.design().clone()];
                 self.batch_preview_index = 0;
             }
         }
@@ -832,7 +934,7 @@ impl LabelAppView {
         }
         let device = self.active_device_info();
         let fallback_len = self.rendered.length_mm;
-        let palette = tape_palette(self.design.tape);
+        let palette = tape_palette(self.design().tape);
         let max_render = 24usize;
         self.batch_filmstrip_items = self
             .batch_labels
@@ -863,7 +965,7 @@ impl LabelAppView {
         let preview_design = self
             .batch_labels
             .get(self.batch_preview_index)
-            .unwrap_or(&self.design);
+            .unwrap_or(self.label_set.active());
         let device = self.active_device_info();
         if let Ok(rendered) = self.renderer.render(preview_design, &device) {
             let composite = composite_tape_preview(&rendered, preview_design.tape, self.pixel_grid);
@@ -904,7 +1006,8 @@ impl LabelAppView {
         if self.printer.is_some() {
             return;
         }
-        self.design.tape.width_mm = width_mm;
+        self.design_mut().tape.width_mm = width_mm;
+        self.label_set.sync_print_setup();
         self.config.offline_tape.width_mm = width_mm;
         let _ = self.store.save_config(&self.config);
         self.recompute_batch_and_preview(window, cx);
@@ -914,7 +1017,8 @@ impl LabelAppView {
         if self.printer.is_some() {
             return;
         }
-        self.design.tape = spec;
+        self.design_mut().tape = spec;
+        self.label_set.sync_print_setup();
         self.config.offline_tape = spec;
         let _ = self.store.save_config(&self.config);
         self.recompute_batch_and_preview(window, cx);
@@ -960,9 +1064,11 @@ impl LabelAppView {
             self.show_printer_error(message, window, cx);
             return;
         }
+        let tape_width = self.design().tape.width_mm;
+        let print = self.design().print;
         if !printer
             .loaded_tape()
-            .is_some_and(|tape| tape.media_width == self.design.tape.width_mm)
+            .is_some_and(|tape| tape.media_width == tape_width)
         {
             window.push_notification(
                 Notification::new()
@@ -987,12 +1093,21 @@ impl LabelAppView {
             return;
         }
 
+        let labels = match self.label_set.expand_for_print(&self.batch, &self.batch_labels) {
+            Ok(labels) => labels,
+            Err(error) => {
+                window.push_notification(
+                    Notification::new()
+                        .title("Cannot Print Set")
+                        .message(error)
+                        .with_type(NotificationType::Error),
+                    cx,
+                );
+                return;
+            }
+        };
         let device = printer.device_info();
-        let jobs = match self.renderer.render_print_jobs(
-            &self.batch_labels,
-            &device,
-            self.design.print.copies,
-        ) {
+        let jobs = match self.renderer.render_print_jobs(&labels, &device, print.copies) {
             Ok(jobs) => jobs,
             Err(err) => {
                 window.push_notification(
@@ -1010,17 +1125,17 @@ impl LabelAppView {
         let target = PrintTarget {
             vid: printer.vid,
             pid: printer.pid,
-            media_width_mm: self.design.tape.width_mm,
+            media_width_mm: tape_width,
         };
         match self.printer_service.print_jobs(
             jobs,
-            self.design.print.chain_print,
-            self.design.print.effective_precut(),
+            print.chain_print,
+            print.effective_precut(),
             target,
         ) {
             Ok(cancellation) => {
                 self.pending_print = Some(PendingPrint::new(
-                    &self.design,
+                    &self.label_set.labels()[0],
                     &printer.model_name,
                     cancellation,
                 ));
@@ -1042,7 +1157,8 @@ impl LabelAppView {
         match evt {
             PrinterEvent::Disconnected => {
                 self.printer = None;
-                self.design.tape = self.config.offline_tape;
+                self.design_mut().tape = self.config.offline_tape;
+                self.label_set.sync_print_setup();
                 if !self.is_printing() {
                     self.status_message = "USB disconnected · Simulator mode".to_string();
                 }
@@ -1052,11 +1168,12 @@ impl LabelAppView {
             PrinterEvent::Connected(snap) => {
                 let loaded_tape = snap.loaded_tape();
                 if let Some(tape) = loaded_tape {
-                    self.design.tape = TapeSpec {
+                    self.design_mut().tape = TapeSpec {
                         width_mm: tape.media_width,
                         tape_color: tape.tape_color,
                         text_color: tape.text_color,
                     };
+                    self.label_set.sync_print_setup();
                 }
                 if !self.is_printing() {
                     self.status_message = if let Some(err) = &snap.error_message {
@@ -1415,7 +1532,7 @@ impl LabelAppView {
         }
         let name_input = cx.new(|cx| {
             InputState::new(window, cx)
-                .default_value(self.design.name.clone())
+                .default_value(self.design().name.clone())
                 .placeholder("Template name...")
         });
         let initial_focus = Cell::new(true);
@@ -1447,10 +1564,10 @@ impl LabelAppView {
                     let next_name = input_for_ok.read(cx).value().trim().to_string();
                     view_for_ok.update(cx, |this, cx| {
                         if !next_name.is_empty() {
-                            this.design.name = next_name;
+                            this.design_mut().name = next_name;
                             this.sync_window_title(window);
                         }
-                        match this.store.save_template(&this.design) {
+                        match this.store.save_template(this.design()) {
                             Ok(saved) => {
                                 this.templates = this.store.list_templates().unwrap_or_default();
                                 perform_haptic(HapticPattern::Generic);
@@ -1501,7 +1618,51 @@ impl LabelAppView {
 
     pub fn restore_design(
         &mut self,
+        design: LabelDesign,
+        window: &mut Window,
+        cx: &mut Context<Self>,
+    ) {
+        self.request_replace_label_set(design, false, window, cx);
+    }
+
+    fn request_replace_label_set(
+        &mut self,
+        design: LabelDesign,
+        focus_new_label: bool,
+        window: &mut Window,
+        cx: &mut Context<Self>,
+    ) {
+        if window.has_active_dialog(cx) {
+            return;
+        }
+        let count = self.label_set.labels().len();
+        if count == 1 {
+            self.replace_label_set(design, focus_new_label, window, cx);
+            return;
+        }
+        let view = cx.entity().downgrade();
+        window.open_alert_dialog(cx, move |dialog, _, _| {
+            let view = view.clone();
+            let design = design.clone();
+            dialog
+                .confirm()
+                .title("Replace Label Set?")
+                .description(format!("This replaces all {count} labels in the current set."))
+                .ok_text("Replace")
+                .ok_variant(ButtonVariant::Danger)
+                .on_ok(move |_, window, cx| {
+                    let _ = view.update(cx, |this, cx| {
+                        this.replace_label_set(design.clone(), focus_new_label, window, cx);
+                    });
+                    true
+                })
+        });
+    }
+
+    fn replace_label_set(
+        &mut self,
         mut design: LabelDesign,
+        focus_new_label: bool,
         window: &mut Window,
         cx: &mut Context<Self>,
     ) {
@@ -1512,11 +1673,19 @@ impl LabelAppView {
                 text_color: tape.text_color,
             };
         }
-        self.selected_block_id = design.blocks.first().map(|b| b.id).unwrap_or(1);
-        self.design = design;
-        self.sync_window_title(window);
-        self.sync_inputs_from_selection(window, cx);
-        self.recompute_batch_and_preview(window, cx);
+        self.label_set = LabelSet::new(design);
+        self.sync_active_label(window, cx);
+        if focus_new_label {
+            let view = cx.entity().downgrade();
+            window.defer(cx, move |window, cx| {
+                let _ = view.update(cx, |this, cx| {
+                    this.focus_primary_editor(window, cx);
+                    this.text_area_state.update(cx, |state, cx| {
+                        state.select_all(window, cx);
+                    });
+                });
+            });
+        }
     }
 
     pub fn menu_state(&self) -> crate::menu::MenuState {
@@ -1535,7 +1704,7 @@ impl LabelAppView {
     }
 
     fn sync_window_title(&self, window: &mut Window) {
-        window.set_window_title(&format!("{} — LabelApp", self.design.name));
+        window.set_window_title(&format!("{} — LabelApp", self.design().name));
     }
 
     pub fn block_focus_handle(&self, id: u64, cx: &App) -> FocusHandle {
@@ -1592,7 +1761,7 @@ impl LabelAppView {
         );
         if !is_text {
             if let Some(first_text_id) = self
-                .design
+                .design()
                 .blocks
                 .iter()
                 .find(|b| matches!(b.kind, BlockKind::Text { .. }))
@@ -1657,18 +1826,18 @@ impl LabelAppView {
         window: &mut Window,
         cx: &mut Context<Self>,
     ) {
-        let len = self.design.blocks.len();
+        let len = self.design().blocks.len();
         if len <= 1 {
             return;
         }
         let current_idx = self
-            .design
+            .design()
             .blocks
             .iter()
             .position(|b| b.id == self.selected_block_id)
             .unwrap_or(0);
         let next_idx = (current_idx as isize + delta).rem_euclid(len as isize) as usize;
-        if let Some(next_id) = self.design.blocks.get(next_idx).map(|b| b.id) {
+        if let Some(next_id) = self.design().blocks.get(next_idx).map(|b| b.id) {
             perform_haptic(HapticPattern::LevelChange);
             self.select_block(next_id, window, cx);
             if focus_editor {
@@ -1684,13 +1853,13 @@ impl LabelAppView {
         cx: &mut Context<Self>,
     ) {
         if let Some(index) = self
-            .design
+            .design()
             .blocks
             .iter()
             .position(|b| b.id == self.selected_block_id)
         {
             let target = index as isize + delta;
-            if target >= 0 && (target as usize) < self.design.blocks.len() {
+            if target >= 0 && (target as usize) < self.design().blocks.len() {
                 perform_haptic(HapticPattern::Alignment);
                 self.move_block(index, delta, window, cx);
             }
@@ -1707,7 +1876,7 @@ impl LabelAppView {
     }
 
     pub fn remove_selected_block(&mut self, window: &mut Window, cx: &mut Context<Self>) {
-        if self.design.blocks.len() > 1 {
+        if self.design().blocks.len() > 1 {
             perform_haptic(HapticPattern::Generic);
             self.remove_block(self.selected_block_id, window, cx);
         }
@@ -1815,7 +1984,7 @@ impl LabelAppView {
         let widths = TapeSpec::supported_widths_mm();
         let idx = widths
             .iter()
-            .position(|&w| w == self.design.tape.width_mm)
+            .position(|&w| w == self.design().tape.width_mm)
             .unwrap_or(0);
         let next = widths[(idx + 1) % widths.len()];
         perform_haptic(HapticPattern::Alignment);
@@ -1864,11 +2033,7 @@ impl LabelAppView {
 
     pub fn new_design(&mut self, window: &mut Window, cx: &mut Context<Self>) {
         perform_haptic(HapticPattern::Generic);
-        self.restore_design(LabelDesign::default(), window, cx);
-        self.focus_primary_editor(window, cx);
-        self.text_area_state.update(cx, |state, cx| {
-            state.select_all(window, cx);
-        });
+        self.request_replace_label_set(LabelDesign::default(), true, window, cx);
     }
 
     pub fn open_template_file(&mut self, window: &mut Window, cx: &mut Context<Self>) {
@@ -1903,7 +2068,7 @@ impl LabelAppView {
         let preview_design = self
             .batch_labels
             .get(self.batch_preview_index)
-            .unwrap_or(&self.design);
+            .unwrap_or(self.design());
         let default_name = preview_design.name.trim().replace('/', "-");
         let file_name = if default_name.is_empty() {
             "label.png".to_string()
@@ -1984,6 +2149,7 @@ impl LabelAppView {
             ("⌘⌥= / ⌘⌥- / ⌘⌥0", "Font Size +2px / -2px / Auto-fit"),
             ("⌘N / ⌘S / ⌘O / ⌘E", "New / Save / Open / Export PNG"),
             ("⌘P / ⌘⏎", "Print / Cancel Print"),
+            ("⌘D", "Duplicate Label"),
             ("⌘B / ⌘⇧[ / ⌘⇧]", "Toggle Batch / Prev & Next Batch Label"),
             ("⌘0..3 / ⌘= / ⌘-", "Zoom Fit, 1×..3× / Zoom In & Out"),
             ("⌘' / ⌘⇧T", "Pixel Grid / Cycle Tape Width"),
@@ -2091,7 +2257,7 @@ impl Render for LabelAppView {
                     .text_color(tokens.muted)
                     .child(format!(
                         "{:.1} × {} mm",
-                        self.rendered.length_mm, self.design.tape.width_mm
+                        self.rendered.length_mm, self.design().tape.width_mm
                     )),
             )
             .child(div().w(px(1.)).h(px(14.)).bg(tokens.border))
@@ -2308,11 +2474,11 @@ impl Render for LabelAppView {
                                 .font_weight(FontWeight::SEMIBOLD)
                                 .text_color(tokens.text)
                                 .truncate()
-                                .child(self.design.name.clone()),
+                                .child(self.design().name.clone()),
                         )
                         .child(PrinterStatusPill::new(
                             self.printer.clone(),
-                            self.design.tape,
+                            self.design().tape,
                             cx.listener_fn(|this, width, w, cx| {
                                 this.set_tape_width(width, w, cx);
                             }),
@@ -2398,8 +2564,16 @@ impl Render for LabelAppView {
                                 } else {
                                     IconName::Printer
                                 })
-                                .label(if printing { "Cancel" } else { "Print" })
-                                .tooltip("Print Label (⌘⏎)")
+                                .label(if printing {
+                                    "Cancel".to_string()
+                                } else {
+                                    match self.print_count() {
+                                        Ok(count) if count > 1 => format!("Print ({count})"),
+                                        _ if self.label_set.labels().len() > 1 => "Print Set".into(),
+                                        _ => "Print".into(),
+                                    }
+                                })
+                                .tooltip("Print / Cancel (⌘P)")
                                 .on_click(cx.listener(|this, _, w, cx| {
                                     this.print_or_cancel(w, cx);
                                 }));
@@ -2592,7 +2766,7 @@ impl Render for LabelAppView {
                     .child(format!(
                         "{:.1} × {} mm  ·  {} × {} px @ {} DPI",
                         self.rendered.length_mm,
-                        self.design.tape.width_mm,
+                        self.design().tape.width_mm,
                         self.rendered.bitmap.width(),
                         self.rendered.printable_px,
                         self.rendered.dpi
@@ -2613,6 +2787,9 @@ impl Render for LabelAppView {
             .text_color(theme.foreground)
             .on_action(cx.listener(|this, _: &PrintLabel, w, cx| {
                 this.print_or_cancel(w, cx);
+            }))
+            .on_action(cx.listener(|this, _: &DuplicateLabel, w, cx| {
+                this.duplicate_label(w, cx);
             }))
             .on_action(cx.listener(|this, _: &SaveTemplate, w, cx| {
                 this.open_save_template_dialog(w, cx);

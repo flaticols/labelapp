@@ -1,11 +1,11 @@
 use crate::app::{
     AddBarcodeBlock, AddImageBlock, AddQrBlock, AddSpacerBlock, AddTextBlock, CycleTapeWidth,
-    CycleTextAlign, DeleteBlock, ExportPng, FeedAndCut, FocusBlocks, FocusEditor, FontSizeAuto,
-    FontSizeLarger, FontSizeSmaller, LabelAppView, MoveBlockEarlier, MoveBlockLater,
+    CycleTextAlign, DeleteBlock, DuplicateLabel, ExportPng, FeedAndCut, FocusBlocks, FocusEditor,
+    FontSizeAuto, FontSizeLarger, FontSizeSmaller, LabelAppView, MoveBlockEarlier, MoveBlockLater,
     NextBatchLabel, OpenCommandPalette, PickFont, PrevBatchLabel, PrintLabel, RefreshPrinter,
-    SaveTemplate, SelectNextBlock, SelectPrevBlock, ShowLibrary, ToggleBatch,
-    ToggleBlockEnabled, ToggleCenterVertically, ToggleHaptics, ToggleInspector, TogglePixelGrid,
-    ToggleSidebar, ToggleTextInvert, Zoom100, Zoom200, Zoom300, ZoomFit, ZoomIn, ZoomOut,
+    SaveTemplate, SelectNextBlock, SelectPrevBlock, ShowLibrary, ToggleBatch, ToggleBlockEnabled,
+    ToggleCenterVertically, ToggleHaptics, ToggleInspector, TogglePixelGrid, ToggleSidebar,
+    ToggleTextInvert, Zoom100, Zoom200, Zoom300, ZoomFit, ZoomIn, ZoomOut,
 };
 use crate::open_main_window;
 use gpui_kit::component::WindowExt as _;
@@ -88,6 +88,7 @@ pub fn init(cx: &mut App) {
         KeyBinding::new("cmd-h", Hide, None),
         KeyBinding::new("cmd-alt-h", HideOthers, None),
         KeyBinding::new("cmd-n", NewLabel, None),
+        KeyBinding::new("cmd-d", DuplicateLabel, None),
         KeyBinding::new("cmd-o", OpenTemplate, None),
         KeyBinding::new("cmd-shift-l", ShowLibrary, None),
         KeyBinding::new("cmd-s", SaveTemplate, None),
@@ -258,6 +259,7 @@ pub fn build_menus(state: MenuState) -> Vec<Menu> {
         ]),
         Menu::new("File").items([
             MenuItem::action("New Label", NewLabel),
+            MenuItem::action("Duplicate Label", DuplicateLabel),
             MenuItem::action("Open Template…", OpenTemplate),
             MenuItem::action("Browse Library", ShowLibrary),
             MenuItem::separator(),
@@ -396,6 +398,7 @@ mod tests {
             item_names(&menus[1].items),
             vec![
                 "New Label",
+                "Duplicate Label",
                 "Open Template…",
                 "Browse Library",
                 "Save Template…",

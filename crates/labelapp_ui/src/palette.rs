@@ -175,7 +175,7 @@ fn build_sections_inner(
                 if is_printing {
                     "Cancel Print"
                 } else {
-                    "Print Label"
+                    "Print Labels"
                 },
                 Some("⌘P / ⌘⏎"),
                 IconName::Printer,
@@ -538,7 +538,7 @@ fn build_sections_inner(
                 &["tape", "color", "cassette", "simulator"],
                 move |this, w, cx| {
                     let next = TapeSpec {
-                        width_mm: this.design.tape.width_mm,
+                        width_mm: this.design().tape.width_mm,
                         tape_color: spec.tape_color,
                         text_color: spec.text_color,
                     };
@@ -597,7 +597,7 @@ mod tests {
             .collect();
 
         assert!(labels.contains(&"Pick Font…".to_string()));
-        assert!(labels.contains(&"Print Label".to_string()));
+        assert!(labels.contains(&"Print Labels".to_string()));
         assert!(labels.contains(&"Add Text Block".to_string()));
         assert!(labels.contains(&"Add QR Code Block".to_string()));
         assert!(labels.contains(&"Disable Trackpad Haptic Feedback".to_string()));

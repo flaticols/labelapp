@@ -5,9 +5,10 @@ use crate::inspector::{
     render_actions_folder, render_margins_folder, render_print_job_folder,
     render_tape_stock_folder, render_telemetry_folder,
 };
+use crate::label_set::MAX_LABELS;
 use gpui_kit::assets::IconName;
 use gpui_kit::component::{
-    ActiveTheme as _, Sizable as _,
+    ActiveTheme as _, Disableable as _, Sizable as _,
     button::{Button, ButtonVariants as _},
     h_flex,
     menu::{DropdownMenu as _, PopupMenuItem},
@@ -35,17 +36,19 @@ pub fn render_sidebar(
         .bg(tokens.panel_bg)
         .child(TweakTabBar::new(
             "sidebar-tabs",
-            vec!["Blocks".into(), "Library".into()],
+            vec!["Blocks".into(), "Labels".into(), "Library".into()],
             match active_tab {
                 SidebarTab::Blocks => 0,
-                SidebarTab::Library => 1,
+                SidebarTab::Labels => 1,
+                SidebarTab::Library => 2,
             },
             move |ix, _, cx| {
                 entity.update(cx, |this, cx| {
-                    this.sidebar_tab = if ix == 0 {
-                        SidebarTab::Blocks
-                    } else {
-                        SidebarTab::Library
+                    this.sidebar_tab = match ix {
+                        0 => SidebarTab::Blocks,
+                        1 => SidebarTab::Labels,
+                        2 => SidebarTab::Library,
+                        _ => return,
                     };
                     cx.notify();
                 });
@@ -53,6 +56,7 @@ pub fn render_sidebar(
         ))
         .child(match active_tab {
             SidebarTab::Blocks => render_blocks_tab(view, cx),
+            SidebarTab::Labels => render_labels_tab(view, window, cx),
             SidebarTab::Library => render_library_tab(view, window, cx),
         })
         .into_any_element()
@@ -106,6 +110,132 @@ fn sidebar_section_header(
         .child(trailing)
 }
 
+fn render_labels_tab(
+    view: &LabelAppView,
+    window: &mut Window,
+    cx: &mut Context<LabelAppView>,
+) -> AnyElement {
+    let tokens = AppTokens::from_theme(cx.theme());
+    let labels = view.label_set.labels();
+    let active = view.label_set.active_index();
+    let total = labels.len();
+    let add = Button::new("add-label")
+        .secondary()
+        .xsmall()
+        .icon(IconName::Plus)
+        .tooltip("Add Label")
+        .disabled(total >= MAX_LABELS)
+        .on_click(cx.listener(|this, _, window, cx| this.add_label(window, cx)));
+    let rows = labels.iter().enumerate().map(|(index, label)| {
+        let selected = active == index;
+        let summary = label.summary();
+        let focus = window
+            .use_keyed_state(("label-set-row-focus", index), cx, |_, cx| cx.focus_handle())
+            .read(cx)
+            .clone();
+        let focused = focus.is_focused(window);
+        h_flex()
+            .id(("label-set-row", index))
+            .track_focus(&focus.tab_stop(true))
+            .h(px(36.))
+            .w_full()
+            .gap(px(8.))
+            .px(px(9.))
+            .border_l_2()
+            .border_color(if selected || focused {
+                tokens.accent
+            } else {
+                transparent_black()
+            })
+            .when(selected, |row| row.bg(tokens.control_bg))
+            .hover(|row| row.bg(tokens.control_bg))
+            .cursor_pointer()
+            .on_key_down(cx.listener(move |this, event: &KeyDownEvent, window, cx| {
+                if matches!(event.keystroke.key.as_str(), "enter" | "space") {
+                    cx.stop_propagation();
+                    this.select_label(index, window, cx);
+                }
+            }))
+            .on_click(cx.listener(move |this, _, window, cx| {
+                this.select_label(index, window, cx);
+            }))
+            .child(
+                div()
+                    .w(px(20.))
+                    .flex_shrink_0()
+                    .text_right()
+                    .text_size(px(10.))
+                    .font_family(tokens.mono_font.clone())
+                    .text_color(if selected { tokens.accent } else { tokens.muted })
+                    .child((index + 1).to_string()),
+            )
+            .child(div().flex_1().min_w_0().truncate().text_sm().child(summary))
+    });
+
+    v_flex()
+        .flex_1()
+        .min_h_0()
+        .child(sidebar_section_header("PRINT ORDER", add, &tokens))
+        .child(
+            v_flex()
+                .id("label-set-scroll")
+                .flex_1()
+                .min_h_0()
+                .overflow_y_scrollbar()
+                .children(rows),
+        )
+        .child(
+            h_flex()
+                .flex_shrink_0()
+                .border_t_1()
+                .border_color(tokens.border)
+                .px(px(10.))
+                .py(px(6.))
+                .gap(px(4.))
+                .child(
+                    Button::new("duplicate-label")
+                        .ghost()
+                        .xsmall()
+                        .icon(IconName::Copy)
+                        .label("Duplicate")
+                        .tooltip("Duplicate Label (⌘D)")
+                        .disabled(total >= MAX_LABELS)
+                        .on_click(cx.listener(|this, _, window, cx| this.duplicate_label(window, cx))),
+                )
+                .child(div().flex_1())
+                .child(
+                    Button::new("move-label-earlier")
+                        .ghost()
+                        .xsmall()
+                        .icon(IconName::ChevronUp)
+                        .tooltip("Move Earlier in Print Order")
+                        .disabled(active == 0)
+                        .on_click(cx.listener(|this, _, _, cx| this.move_label(-1, cx))),
+                )
+                .child(
+                    Button::new("move-label-later")
+                        .ghost()
+                        .xsmall()
+                        .icon(IconName::ChevronDown)
+                        .tooltip("Move Later in Print Order")
+                        .disabled(active + 1 == total)
+                        .on_click(cx.listener(|this, _, _, cx| this.move_label(1, cx))),
+                )
+                .child(
+                    Button::new("remove-label")
+                        .ghost()
+                        .xsmall()
+                        .icon(IconName::Trash)
+                        .tooltip("Remove Selected Label")
+                        .disabled(total == 1)
+                        .on_click(cx.listener(|this, _, window, cx| {
+                            this.confirm_remove_label(window, cx);
+                        })),
+                ),
+        )
+        .into_any_element()
+}
+
 fn add_block_menu_item(
     label: &'static str,
     icon: IconName,
@@ -124,7 +254,7 @@ fn add_block_menu_item(
 
 fn render_blocks_tab(view: &LabelAppView, cx: &mut Context<LabelAppView>) -> AnyElement {
     let tokens = AppTokens::from_theme(cx.theme());
-    let blocks = view.design.blocks.clone();
+    let blocks = view.design().blocks.clone();
     let total = blocks.len();
     let selected_id = view.selected_block_id;
     let entity = cx.entity().clone();
@@ -223,7 +353,7 @@ fn render_blocks_tab(view: &LabelAppView, cx: &mut Context<LabelAppView>) -> Any
                         if target >= 0
                             && (target as usize) < total
                             && let Some(next_id) =
-                                this.design.blocks.get(target as usize).map(|b| b.id)
+                                this.design().blocks.get(target as usize).map(|b| b.id)
                         {
                             this.select_block(next_id, window, cx);
                             this.block_focus_handle(next_id, cx).focus(window, cx);

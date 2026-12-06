@@ -67,7 +67,7 @@ pub fn render_tape_stock_folder(
     cx: &mut Context<LabelAppView>,
 ) -> TweakFolder {
     let tokens = AppTokens::from_theme(cx.theme());
-    let tape = view.design.tape;
+    let tape = view.design().tape;
     let palette = tape_palette(tape);
     let hex = format!(
         "#{:02X}{:02X}{:02X}",
@@ -187,7 +187,7 @@ pub fn render_margins_folder(
     view: &LabelAppView,
     cx: &mut Context<LabelAppView>,
 ) -> TweakFolder {
-    let design = &view.design;
+    let design = view.design();
 
     TweakFolder::new(
         "folder-tape-layout",
@@ -326,10 +326,10 @@ pub fn render_print_job_folder(
     cx: &mut Context<LabelAppView>,
 ) -> TweakFolder {
     let tokens = AppTokens::from_theme(cx.theme());
-    let copies = view.design.print.copies;
-    let auto_cut = view.design.print.auto_cut();
-    let chain = view.design.print.chain_print;
-    let precut = view.design.print.effective_precut();
+    let copies = view.design().print.copies;
+    let auto_cut = view.design().print.auto_cut();
+    let chain = view.design().print.chain_print;
+    let precut = view.design().print.effective_precut();
     let tag = if chain {
         format!("{copies}× · Chain")
     } else {
@@ -474,6 +474,8 @@ pub fn render_actions_folder(
                 "print-tab-submit",
                 if printing {
                     "Cancel Print"
+                } else if view.label_set.labels().len() > 1 {
+                    "Print Set (⌘P)"
                 } else {
                     "Print Label (⌘P)"
                 },

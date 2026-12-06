@@ -2,6 +2,7 @@ mod app;
 mod batch;
 mod editor;
 mod inspector;
+mod label_set;
 mod menu;
 mod palette;
 mod placeholders;

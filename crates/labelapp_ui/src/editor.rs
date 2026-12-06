@@ -72,7 +72,7 @@ fn populate_block_controls(
             let margin = *vertical_margin_px;
             let center_vertically = *center_vertically;
             let invert = *invert;
-            let palette = tape_palette(view.design.tape);
+            let palette = tape_palette(view.design().tape);
             let (hex, swatch_col) = rgb_to_hex_and_hsla(palette.tape_rgb);
 
             folder
@@ -188,7 +188,7 @@ fn populate_block_controls(
                         "text-tape-stock",
                         "Tape Stock",
                         swatch_col,
-                        format!("{hex} · {}mm", view.design.tape.width_mm),
+                        format!("{hex} · {}mm", view.design().tape.width_mm),
                     )
                     .on_click(cx.listener(|this, _, _, cx| {
                         this.folders.tape_stock = true;

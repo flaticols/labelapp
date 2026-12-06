@@ -154,12 +154,23 @@ pub fn render_batch_folder(view: &LabelAppView, cx: &mut Context<LabelAppView>) 
         }
     }
 
-    let status_text = match &view.batch_error {
-        Some(err) => err.clone(),
-        None => format!("{} label(s) queued", view.batch_labels.len()),
+    if view.label_set.labels().len() > 1 {
+        folder = folder.child(
+            div()
+                .px(px(12.))
+                .py(px(4.))
+                .text_size(px(10.))
+                .text_color(tokens.muted)
+                .child("Applies to each label in the set. The canvas previews the selected label."),
+        );
+    }
+
+    let count = view.print_count();
+    let status_text = match &count {
+        Err(err) => err.clone(),
+        Ok(count) => format!("{count} labels to print"),
     };
     let printing = view.is_printing();
-    let count = view.batch_labels.len();
 
     folder
         .child(TweakRow::new(
@@ -167,7 +178,7 @@ pub fn render_batch_folder(view: &LabelAppView, cx: &mut Context<LabelAppView>) 
             div()
                 .text_size(px(10.))
                 .font_family(tokens.mono_font.clone())
-                .text_color(if view.batch_error.is_some() {
+                .text_color(if count.is_err() {
                     tokens.danger
                 } else {
                     tokens.accent
@@ -181,8 +192,10 @@ pub fn render_batch_folder(view: &LabelAppView, cx: &mut Context<LabelAppView>) 
                     "batch-tab-print",
                     if printing {
                         "Cancel Print".to_string()
-                    } else {
+                    } else if let Ok(count) = &count {
                         format!("Print Batch ({count})")
+                    } else {
+                        "Print Batch".to_string()
                     },
                     cx.listener(|this, _, w, cx| {
                         this.print_or_cancel(w, cx);
@@ -190,7 +203,7 @@ pub fn render_batch_folder(view: &LabelAppView, cx: &mut Context<LabelAppView>) 
                 )
                 .primary(!printing)
                 .danger(printing)
-                .disabled(view.batch_error.is_some()),
+                .disabled(!printing && count.is_err()),
             ),
         )
 }
