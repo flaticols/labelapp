@@ -2,6 +2,9 @@
 
 Desktop label designer and USB print utility for Brother P-Touch label printers, built with Rust and GPUI.
 
+<img width="1611" height="1014" alt="image" src="https://github.com/user-attachments/assets/9aa6998c-2fa0-4a79-b487-5e473ac46cf8" />
+
+
 ## Install via Homebrew
 
 ```sh
