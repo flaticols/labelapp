@@ -8,106 +8,59 @@ use gpui_kit::component::{
     input::{Input, Textarea},
     popover::Popover,
     scroll::ScrollableElement as _,
-    switch::Switch,
     v_flex,
 };
-use gpui_kit::prelude::FluentBuilder as _;
 use gpui_kit::*;
-use labelapp_components_ui::{ZedPanel, ZedPropertyRow, ZedSectionHeader};
-use labelapp_core::{BarcodeSymbology, BlockKind, BlockTextAlign, ImageBinarize, QrEcLevel};
+use labelapp_components_ui::{
+    AppTokens, TweakActionButton, TweakCheckboxRow, TweakFolder, TweakRow, TweakSegmentedRow,
+    TweakSeparator, TweakSliderRow, TweakStepperRow, TweakSwatchRow,
+};
+use labelapp_core::{
+    BarcodeSymbology, BlockKind, BlockTextAlign, ImageBinarize, QrEcLevel, tape_palette,
+};
 
-pub fn render_block_editor(view: &LabelAppView, cx: &mut Context<LabelAppView>) -> AnyElement {
-    let theme = cx.theme();
-    let pane = v_flex().flex_1().min_h_0().min_w_0().bg(theme.background);
-    let Some(block) = view.selected_block() else {
-        return pane
-            .p_3()
-            .text_xs()
-            .text_color(theme.muted_foreground)
-            .child("Select a block on the left to edit.")
-            .into_any_element();
-    };
-
-    pane.child(div().flex_shrink_0().child(ZedSectionHeader::new(format!(
-        "BLOCK EDITOR · {}",
-        block.kind.type_label().to_uppercase()
-    ))))
-    .child(
-        v_flex().flex_1().min_h_0().overflow_y_scrollbar().child(
-            div()
-                .w_full()
-                .flex_shrink_0()
-                .p_3()
-                .child(render_block_controls(view, &block.kind, cx)),
-        ),
-    )
-    .into_any_element()
+fn rgb_to_hex_and_hsla(arr: [u8; 3]) -> (String, Hsla) {
+    let hex = format!("#{:02X}{:02X}{:02X}", arr[0], arr[1], arr[2]);
+    let col: Hsla = rgb(((arr[0] as u32) << 16) | ((arr[1] as u32) << 8) | (arr[2] as u32)).into();
+    (hex, col)
 }
 
-fn stacked_property(label: &'static str, cx: &App) -> Div {
-    v_flex().w_full().min_w_0().px_2p5().py_2().gap_1().child(
-        div()
-            .text_xs()
-            .text_color(cx.theme().muted_foreground)
-            .child(label),
-    )
+pub fn render_block_folder(view: &LabelAppView, cx: &mut Context<LabelAppView>) -> TweakFolder {
+    let tokens = AppTokens::from_theme(cx.theme());
+
+    if let Some(block) = view.selected_block() {
+        let title = format!("BLOCK · {}", block.kind.type_label().to_uppercase());
+        let folder = TweakFolder::new("folder-block", title, view.folders.block).on_toggle(
+            cx.listener(|this, _, _, cx| {
+                this.folders.block = !this.folders.block;
+                cx.notify();
+            }),
+        );
+        populate_block_controls(folder, view, &block.kind, &tokens, cx)
+    } else {
+        TweakFolder::new("folder-block", "BLOCK", view.folders.block)
+            .on_toggle(cx.listener(|this, _, _, cx| {
+                this.folders.block = !this.folders.block;
+                cx.notify();
+            }))
+            .child(
+                div()
+                    .px(px(12.))
+                    .py(px(8.))
+                    .text_size(px(10.5))
+                    .text_color(tokens.muted)
+                    .child("Select a block on the left to edit."),
+            )
+    }
 }
 
-fn field_label(label: &'static str, cx: &App) -> Div {
-    div()
-        .text_xs()
-        .text_color(cx.theme().muted_foreground)
-        .child(label)
-}
-
-fn code_fields(
-    view: &LabelAppView,
-    value_label: &'static str,
-    barcode_print_text: Option<bool>,
-    cx: &App,
-) -> Div {
-    let caption_label = "Printed Text (optional)";
-    v_flex()
-        .gap_2()
-        .child(
-            v_flex()
-                .gap_1p5()
-                .child(field_label(value_label, cx))
-                .child(
-                    Input::new(&view.code_value_state)
-                        .aria_label(value_label)
-                        .token(placeholder_chip),
-                ),
-        )
-        .child(
-            v_flex()
-                .gap_1p5()
-                .child(field_label(caption_label, cx))
-                .child(
-                    Input::new(&view.code_caption_state)
-                        .aria_label(caption_label)
-                        .token(placeholder_chip)
-                        .disabled(barcode_print_text == Some(false)),
-                )
-                .when_some(barcode_print_text, |this, enabled| {
-                    let hint = if enabled {
-                        "Leave blank to print the barcode value."
-                    } else {
-                        "Enable Print Text to add a caption."
-                    };
-                    this.child(field_label(hint, cx))
-                }),
-        )
-        .child(field_label("{n} for Sequence · {item} for List", cx))
-}
-
-fn render_block_controls(
+fn populate_block_controls(
+    folder: TweakFolder,
     view: &LabelAppView,
     kind: &BlockKind,
+    tokens: &AppTokens,
     cx: &mut Context<LabelAppView>,
-) -> AnyElement {
-    let theme = cx.theme().clone();
-
+) -> TweakFolder {
     match kind {
         BlockKind::Text {
             font_family,
@@ -120,194 +73,137 @@ fn render_block_controls(
         } => {
             let font_family = font_family.clone();
             let auto_fit = font_size_px.is_none();
-            let size_val = font_size_px.unwrap_or(42.0);
+            let size_val = font_size_px.unwrap_or(24.0);
             let align = *align;
             let margin = *vertical_margin_px;
             let center_vertically = *center_vertically;
             let invert = *invert;
+            let palette = tape_palette(view.design.tape);
+            let (hex, swatch_col) = rgb_to_hex_and_hsla(palette.tape_rgb);
 
-            v_flex()
-                .w_full()
-                .gap_3()
+            folder
                 .child(
-                    v_flex()
-                        .gap_1p5()
-                        .child(field_label("Label Text", cx))
+                    h_flex()
+                        .w_full()
+                        .pl(px(12.))
+                        .pr(px(10.))
+                        .py(px(3.))
+                        .gap(px(6.))
+                        .items_start()
                         .child(
-                            div().h(px(120.)).child(
+                            div()
+                                .w(px(84.))
+                                .pt(px(4.))
+                                .flex_shrink_0()
+                                .text_size(px(10.5))
+                                .font_weight(FontWeight::MEDIUM)
+                                .text_color(tokens.muted)
+                                .child("Content"),
+                        )
+                        .child(
+                            div().flex_1().min_w_0().child(
                                 Textarea::new(&view.text_area_state)
+                                    .small()
                                     .aria_label("Label Text")
                                     .token(placeholder_chip),
                             ),
-                        )
-                        .child(field_label("{n} for Sequence · {item} for List", cx)),
+                        ),
                 )
-                .child(
-                    ZedPanel::new()
-                        .child(stacked_property("Font", cx).child(render_font_picker(
-                            view,
-                            &font_family,
+                .child(TweakRow::new(
+                    "Font",
+                    render_font_picker(view, &font_family, tokens, cx),
+                ))
+                .child(TweakCheckboxRow::new(
+                    "text-autofit",
+                    "Auto-fit",
+                    auto_fit,
+                    cx.listener(|this, checked: &bool, w, cx| {
+                        this.update_selected_text(
+                            |s| *s.font_size_px = if *checked { None } else { Some(24.0) },
+                            w,
                             cx,
-                        )))
-                        .child(ZedPropertyRow::new(
-                            "Auto-fit",
-                            Switch::new("text-autofit")
-                                .checked(auto_fit)
-                                .on_change(cx.listener(|this, checked: &bool, w, cx| {
-                                    this.update_selected_text(
-                                        |s| {
-                                            *s.font_size_px =
-                                                if *checked { None } else { Some(42.0) };
-                                        },
-                                        w,
-                                        cx,
-                                    );
-                                })),
-                        ))
-                        .when(!auto_fit, |this| {
-                            this.child(ZedPropertyRow::new(
-                                "Size (px)",
-                                h_flex()
-                                    .gap_1()
-                                    .items_center()
-                                    .child(
-                                        Button::new("font-size-dec")
-                                            .secondary()
-                                            .xsmall()
-                                            .label("-")
-                                            .on_click(cx.listener(|this, _, w, cx| {
-                                                this.update_selected_text(
-                                                    |s| {
-                                                        let cur = s.font_size_px.unwrap_or(42.0);
-                                                        *s.font_size_px =
-                                                            Some((cur - 4.0).max(10.0));
-                                                    },
-                                                    w,
-                                                    cx,
-                                                );
-                                            })),
-                                    )
-                                    .child(
-                                        div()
-                                            .w(px(44.))
-                                            .text_center()
-                                            .text_xs()
-                                            .font_family(theme.mono_font_family.clone())
-                                            .child(format!("{size_val:.0} px")),
-                                    )
-                                    .child(
-                                        Button::new("font-size-inc")
-                                            .secondary()
-                                            .xsmall()
-                                            .label("+")
-                                            .on_click(cx.listener(|this, _, w, cx| {
-                                                this.update_selected_text(
-                                                    |s| {
-                                                        let cur = s.font_size_px.unwrap_or(42.0);
-                                                        *s.font_size_px =
-                                                            Some((cur + 4.0).min(128.0));
-                                                    },
-                                                    w,
-                                                    cx,
-                                                );
-                                            })),
-                                    ),
-                            ))
-                        })
-                        .child(ZedPropertyRow::new(
-                            "Horizontal Align",
-                            h_flex().gap_1().children(
-                                [
-                                    (BlockTextAlign::Left, "L"),
-                                    (BlockTextAlign::Center, "C"),
-                                    (BlockTextAlign::Right, "R"),
-                                ]
-                                .into_iter()
-                                .enumerate()
-                                .map(|(idx, (a, lbl))| {
-                                    let mut b = Button::new(("align-btn", idx))
-                                        .xsmall()
-                                        .label(lbl)
-                                        .on_click(cx.listener(move |this, _, w, cx| {
-                                            this.update_selected_text(|s| *s.align = a, w, cx);
-                                        }));
-                                    if align == a {
-                                        b = b.primary();
-                                    } else {
-                                        b = b.secondary();
-                                    }
-                                    b
-                                }),
-                            ),
-                        ))
-                        .child(ZedPropertyRow::new(
-                            "Center Vertically",
-                            Switch::new("text-center-vertically")
-                                .checked(center_vertically)
-                                .on_change(cx.listener(|this, checked: &bool, w, cx| {
-                                    this.update_selected_text(
-                                        |s| *s.center_vertically = *checked,
-                                        w,
-                                        cx,
-                                    );
-                                })),
-                        ))
-                        .child(ZedPropertyRow::new(
-                            "V-Margin",
-                            h_flex()
-                                .gap_1()
-                                .items_center()
-                                .child(
-                                    Button::new("vmargin-dec")
-                                        .secondary()
-                                        .xsmall()
-                                        .label("-")
-                                        .on_click(cx.listener(|this, _, w, cx| {
-                                            this.update_selected_text(
-                                                |s| {
-                                                    *s.vertical_margin_px =
-                                                        s.vertical_margin_px.saturating_sub(1);
-                                                },
-                                                w,
-                                                cx,
-                                            );
-                                        })),
-                                )
-                                .child(
-                                    div()
-                                        .w(px(38.))
-                                        .text_center()
-                                        .text_xs()
-                                        .font_family(theme.mono_font_family.clone())
-                                        .child(format!("{margin} px")),
-                                )
-                                .child(
-                                    Button::new("vmargin-inc")
-                                        .secondary()
-                                        .xsmall()
-                                        .label("+")
-                                        .on_click(cx.listener(|this, _, w, cx| {
-                                            this.update_selected_text(
-                                                |s| {
-                                                    *s.vertical_margin_px =
-                                                        (*s.vertical_margin_px + 1).min(24);
-                                                },
-                                                w,
-                                                cx,
-                                            );
-                                        })),
-                                ),
-                        ))
-                        .child(ZedPropertyRow::new(
-                            "Invert Badge",
-                            Switch::new("text-invert-badge").checked(invert).on_change(
-                                cx.listener(|this, checked: &bool, w, cx| {
-                                    this.update_selected_text(|s| *s.invert = *checked, w, cx);
-                                }),
-                            ),
-                        )),
+                        );
+                    }),
+                ))
+                .child(TweakSliderRow::new(
+                    "slider-font-size",
+                    "Font Size",
+                    size_val,
+                    10.0,
+                    96.0,
+                    1.0,
+                    if auto_fit {
+                        "Auto".to_string()
+                    } else {
+                        format!("{size_val:.1} px")
+                    },
+                    cx.listener(|this, val: &f32, w, cx| {
+                        this.update_selected_text(|s| *s.font_size_px = Some(*val), w, cx);
+                    }),
+                ))
+                .child(TweakSegmentedRow::new(
+                    "text-align",
+                    "Align",
+                    vec!["L".into(), "C".into(), "R".into()],
+                    match align {
+                        BlockTextAlign::Left => 0,
+                        BlockTextAlign::Center => 1,
+                        BlockTextAlign::Right => 2,
+                    },
+                    cx.listener(|this, idx: &usize, w, cx| {
+                        let next = match *idx {
+                            0 => BlockTextAlign::Left,
+                            1 => BlockTextAlign::Center,
+                            _ => BlockTextAlign::Right,
+                        };
+                        this.update_selected_text(|s| *s.align = next, w, cx);
+                    }),
+                ))
+                .child(TweakSliderRow::new(
+                    "slider-vmargin",
+                    "V-Margin",
+                    margin as f32,
+                    0.0,
+                    24.0,
+                    1.0,
+                    format!("{margin} px"),
+                    cx.listener(|this, val: &f32, w, cx| {
+                        this.update_selected_text(
+                            |s| *s.vertical_margin_px = val.round().clamp(0.0, 24.0) as u32,
+                            w,
+                            cx,
+                        );
+                    }),
+                ))
+                .child(TweakCheckboxRow::new(
+                    "text-center-v",
+                    "Center V",
+                    center_vertically,
+                    cx.listener(|this, checked: &bool, w, cx| {
+                        this.update_selected_text(|s| *s.center_vertically = *checked, w, cx);
+                    }),
+                ))
+                .child(TweakCheckboxRow::new(
+                    "text-invert",
+                    "Invert Ink",
+                    invert,
+                    cx.listener(|this, checked: &bool, w, cx| {
+                        this.update_selected_text(|s| *s.invert = *checked, w, cx);
+                    }),
+                ))
+                .child(TweakSeparator)
+                .child(
+                    TweakSwatchRow::new(
+                        "text-tape-stock",
+                        "Tape Stock",
+                        swatch_col,
+                        format!("{hex} · {}mm", view.design.tape.width_mm),
+                    )
+                    .on_click(cx.listener(|this, _, _, cx| {
+                        this.folders.tape_stock = true;
+                        cx.notify();
+                    })),
                 )
-                .into_any_element()
         }
         BlockKind::QrCode {
             ec_level,
@@ -316,76 +212,66 @@ fn render_block_controls(
         } => {
             let ec_level = *ec_level;
             let quiet_zone = *quiet_zone;
-            v_flex()
-                .w_full()
-                .gap_3()
-                .child(code_fields(view, "QR Value", None, cx))
+            folder
+                .child(TweakRow::new(
+                    "QR Value",
+                    Input::new(&view.code_value_state)
+                        .small()
+                        .aria_label("QR Value")
+                        .token(placeholder_chip),
+                ))
+                .child(TweakRow::new(
+                    "Caption",
+                    Input::new(&view.code_caption_state)
+                        .small()
+                        .aria_label("Printed Text")
+                        .token(placeholder_chip),
+                ))
+                .child(TweakSegmentedRow::new(
+                    "qr-ec-seg",
+                    "Error Corr.",
+                    vec!["L".into(), "M".into(), "Q".into(), "H".into()],
+                    match ec_level {
+                        QrEcLevel::L => 0,
+                        QrEcLevel::M => 1,
+                        QrEcLevel::Q => 2,
+                        QrEcLevel::H => 3,
+                    },
+                    cx.listener(|this, idx: &usize, w, cx| {
+                        let next = match *idx {
+                            0 => QrEcLevel::L,
+                            1 => QrEcLevel::M,
+                            2 => QrEcLevel::Q,
+                            _ => QrEcLevel::H,
+                        };
+                        this.update_selected_qr(|q| *q = next, None, w, cx);
+                    }),
+                ))
                 .child(
-                    ZedPanel::new()
-                        .child(
-                            stacked_property("Error Corr.", cx).child(
-                                h_flex().gap_1().flex_wrap().children(
-                                    [
-                                        (QrEcLevel::L, "L"),
-                                        (QrEcLevel::M, "M"),
-                                        (QrEcLevel::Q, "Q"),
-                                        (QrEcLevel::H, "H"),
-                                    ]
-                                    .into_iter()
-                                    .enumerate()
-                                    .map(|(i, (ec, lbl))| {
-                                        let mut b = Button::new(("qr-ec", i))
-                                            .xsmall()
-                                            .label(lbl)
-                                            .on_click(cx.listener(move |this, _, w, cx| {
-                                                this.update_selected_qr(|q| *q = ec, None, w, cx);
-                                            }));
-                                        if ec_level == ec {
-                                            b = b.primary();
-                                        } else {
-                                            b = b.secondary();
-                                        }
-                                        b
-                                    }),
-                                ),
-                            ),
-                        )
-                        .child(ZedPropertyRow::new(
-                            "Quiet Zone",
-                            h_flex()
-                                .gap_1()
-                                .items_center()
-                                .child(
-                                    Button::new("qr-qz-dec")
-                                        .secondary()
-                                        .xsmall()
-                                        .label("-")
-                                        .on_click(cx.listener(move |this, _, w, cx| {
-                                            let next = quiet_zone.saturating_sub(1);
-                                            this.update_selected_qr(|_| {}, Some(next), w, cx);
-                                        })),
-                                )
-                                .child(
-                                    div()
-                                        .w(px(36.))
-                                        .text_center()
-                                        .text_xs()
-                                        .font_family(theme.mono_font_family.clone())
-                                        .child(format!("{quiet_zone}")),
-                                )
-                                .child(
-                                    Button::new("qr-qz-inc")
-                                        .secondary()
-                                        .xsmall()
-                                        .label("+")
-                                        .on_click(cx.listener(move |this, _, w, cx| {
-                                            let next = (quiet_zone + 1).min(4);
-                                            this.update_selected_qr(|_| {}, Some(next), w, cx);
-                                        })),
-                                ),
-                        )),
+                    TweakStepperRow::new(
+                        "qr-qz",
+                        "Quiet Zone",
+                        format!("{quiet_zone}"),
+                        cx.listener(move |this, _, w, cx| {
+                            this.update_selected_qr(
+                                |_| {},
+                                Some(quiet_zone.saturating_sub(1)),
+                                w,
+                                cx,
+                            );
+                        }),
+                        cx.listener(move |this, _, w, cx| {
+                            this.update_selected_qr(
+                                |_| {},
+                                Some((quiet_zone + 1).min(4)),
+                                w,
+                                cx,
+                            );
+                        }),
+                    )
+                    .can_dec(quiet_zone > 0)
+                    .can_inc(quiet_zone < 4),
                 )
-                .into_any_element()
         }
         BlockKind::Barcode {
             symbology,
@@ -396,99 +282,75 @@ fn render_block_controls(
             let symbology = *symbology;
             let mod_w = *module_width_px;
             let show_text = *show_text;
-            v_flex()
-                .w_full()
-                .gap_3()
-                .child(code_fields(view, "Barcode Value", Some(show_text), cx))
+            folder
+                .child(TweakRow::new(
+                    "Value",
+                    Input::new(&view.code_value_state)
+                        .small()
+                        .aria_label("Barcode Value")
+                        .token(placeholder_chip),
+                ))
+                .child(TweakRow::new(
+                    "Caption",
+                    Input::new(&view.code_caption_state)
+                        .small()
+                        .aria_label("Printed Text")
+                        .token(placeholder_chip)
+                        .disabled(!show_text),
+                ))
+                .child(TweakSegmentedRow::new(
+                    "bc-sym-seg",
+                    "Format",
+                    vec!["128".into(), "39".into(), "EAN13".into()],
+                    match symbology {
+                        BarcodeSymbology::Code128 => 0,
+                        BarcodeSymbology::Code39 => 1,
+                        BarcodeSymbology::Ean13 => 2,
+                    },
+                    cx.listener(|this, idx: &usize, w, cx| {
+                        let next = match *idx {
+                            0 => BarcodeSymbology::Code128,
+                            1 => BarcodeSymbology::Code39,
+                            _ => BarcodeSymbology::Ean13,
+                        };
+                        this.update_selected_barcode(Some(next), None, None, w, cx);
+                    }),
+                ))
                 .child(
-                    ZedPanel::new()
-                        .child(
-                            stacked_property("Format", cx).child(
-                                h_flex().gap_1().flex_wrap().children(
-                                    [
-                                        (BarcodeSymbology::Code128, "128"),
-                                        (BarcodeSymbology::Code39, "39"),
-                                        (BarcodeSymbology::Ean13, "EAN13"),
-                                    ]
-                                    .into_iter()
-                                    .enumerate()
-                                    .map(|(i, (sym, lbl))| {
-                                        let mut b = Button::new(("bc-sym", i))
-                                            .xsmall()
-                                            .label(lbl)
-                                            .on_click(cx.listener(move |this, _, w, cx| {
-                                                this.update_selected_barcode(
-                                                    Some(sym),
-                                                    None,
-                                                    None,
-                                                    w,
-                                                    cx,
-                                                );
-                                            }));
-                                        if symbology == sym {
-                                            b = b.primary();
-                                        } else {
-                                            b = b.secondary();
-                                        }
-                                        b
-                                    }),
-                                ),
-                            ),
-                        )
-                        .child(ZedPropertyRow::new(
-                            "Bar Width",
-                            h_flex()
-                                .gap_1()
-                                .items_center()
-                                .child(
-                                    Button::new("bc-w-dec")
-                                        .secondary()
-                                        .xsmall()
-                                        .label("-")
-                                        .on_click(cx.listener(move |this, _, w, cx| {
-                                            this.update_selected_barcode(
-                                                None,
-                                                Some(mod_w.saturating_sub(1).max(1)),
-                                                None,
-                                                w,
-                                                cx,
-                                            );
-                                        })),
-                                )
-                                .child(
-                                    div()
-                                        .w(px(36.))
-                                        .text_center()
-                                        .text_xs()
-                                        .font_family(theme.mono_font_family.clone())
-                                        .child(format!("{mod_w} px")),
-                                )
-                                .child(
-                                    Button::new("bc-w-inc")
-                                        .secondary()
-                                        .xsmall()
-                                        .label("+")
-                                        .on_click(cx.listener(move |this, _, w, cx| {
-                                            this.update_selected_barcode(
-                                                None,
-                                                Some((mod_w + 1).min(5)),
-                                                None,
-                                                w,
-                                                cx,
-                                            );
-                                        })),
-                                ),
-                        ))
-                        .child(ZedPropertyRow::new(
-                            "Print Text",
-                            Switch::new("bc-show-text")
-                                .checked(show_text)
-                                .on_change(cx.listener(|this, checked: &bool, w, cx| {
-                                    this.update_selected_barcode(None, None, Some(*checked), w, cx);
-                                })),
-                        )),
+                    TweakStepperRow::new(
+                        "bc-width",
+                        "Bar Width",
+                        format!("{mod_w} px"),
+                        cx.listener(move |this, _, w, cx| {
+                            this.update_selected_barcode(
+                                None,
+                                Some(mod_w.saturating_sub(1).max(1)),
+                                None,
+                                w,
+                                cx,
+                            );
+                        }),
+                        cx.listener(move |this, _, w, cx| {
+                            this.update_selected_barcode(
+                                None,
+                                Some((mod_w + 1).min(5)),
+                                None,
+                                w,
+                                cx,
+                            );
+                        }),
+                    )
+                    .can_dec(mod_w > 1)
+                    .can_inc(mod_w < 5),
                 )
-                .into_any_element()
+                .child(TweakCheckboxRow::new(
+                    "bc-show-text",
+                    "Print Text",
+                    show_text,
+                    cx.listener(|this, checked: &bool, w, cx| {
+                        this.update_selected_barcode(None, None, Some(*checked), w, cx);
+                    }),
+                ))
         }
         BlockKind::Image {
             path,
@@ -496,190 +358,112 @@ fn render_block_controls(
             auto_invert,
             scale_pct,
         } => {
-            let file_label = path
+            let file_name = path
                 .as_ref()
-                .map(|p| p.display().to_string())
-                .unwrap_or_else(|| "No image chosen (PNG, JPEG, WebP, SVG)".to_string());
+                .and_then(|p| p.file_name())
+                .map(|n| n.to_string_lossy().into_owned())
+                .unwrap_or_else(|| "None selected".to_string());
             let binarize = *binarize;
             let auto_invert = *auto_invert;
             let scale_pct = *scale_pct;
-
-            v_flex()
-                .w_full()
-                .gap_3()
+            folder
+                .child(TweakRow::new(
+                    "Source",
+                    div()
+                        .h(px(20.))
+                        .px(px(6.))
+                        .rounded(px(3.))
+                        .bg(tokens.well_bg)
+                        .border_1()
+                        .border_color(tokens.border)
+                        .flex()
+                        .items_center()
+                        .text_size(px(9.5))
+                        .font_family(tokens.mono_font.clone())
+                        .text_color(tokens.text)
+                        .truncate()
+                        .child(file_name),
+                ))
                 .child(
-                    v_flex()
-                        .gap_2()
-                        .child(
-                            div()
-                                .w_full()
-                                .whitespace_normal()
-                                .p_2()
-                                .rounded(px(4.))
-                                .border_1()
-                                .border_color(theme.border)
-                                .bg(theme.muted)
-                                .text_xs()
-                                .font_family(theme.mono_font_family.clone())
-                                .text_color(theme.foreground)
-                                .child(file_label),
-                        )
-                        .child(
-                            Button::new("pick-image-file")
-                                .secondary()
-                                .small()
-                                .icon(IconName::FolderOpen)
-                                .label("Choose Image / SVG…")
-                                .on_click(cx.listener(|this, _, window, cx| {
-                                    this.pick_image_for_selected_block(window, cx);
-                                })),
+                    div().pl(px(12.)).pr(px(10.)).py(px(3.)).child(
+                        TweakActionButton::new(
+                            "pick-image-file",
+                            "Choose Image / SVG…",
+                            cx.listener(|this, _, w, cx| {
+                                this.pick_image_for_selected_block(w, cx);
+                            }),
                         ),
+                    ),
                 )
-                .child(
-                    ZedPanel::new()
-                        .child(
-                            stacked_property("Binarize", cx).child(
-                                h_flex().gap_1().flex_wrap().children(
-                                    [
-                                        (ImageBinarize::Auto, "Auto"),
-                                        (ImageBinarize::Threshold, "Thresh"),
-                                        (ImageBinarize::Dither, "Dither"),
-                                    ]
-                                    .into_iter()
-                                    .enumerate()
-                                    .map(|(i, (mode, lbl))| {
-                                        let mut b = Button::new(("img-bin", i))
-                                            .xsmall()
-                                            .label(lbl)
-                                            .on_click(cx.listener(move |this, _, w, cx| {
-                                                this.update_selected_image(
-                                                    Some(mode),
-                                                    None,
-                                                    None,
-                                                    w,
-                                                    cx,
-                                                );
-                                            }));
-                                        if binarize == mode {
-                                            b = b.primary();
-                                        } else {
-                                            b = b.secondary();
-                                        }
-                                        b
-                                    }),
-                                ),
-                            ),
-                        )
-                        .child(ZedPropertyRow::new(
-                            "Scale",
-                            h_flex()
-                                .gap_1()
-                                .items_center()
-                                .child(
-                                    Button::new("img-scale-dec")
-                                        .secondary()
-                                        .xsmall()
-                                        .label("-")
-                                        .on_click(cx.listener(move |this, _, w, cx| {
-                                            this.update_selected_image(
-                                                None,
-                                                None,
-                                                Some(scale_pct.saturating_sub(10).max(20)),
-                                                w,
-                                                cx,
-                                            );
-                                        })),
-                                )
-                                .child(
-                                    div()
-                                        .w(px(42.))
-                                        .text_center()
-                                        .text_xs()
-                                        .font_family(theme.mono_font_family.clone())
-                                        .child(format!("{scale_pct}%")),
-                                )
-                                .child(
-                                    Button::new("img-scale-inc")
-                                        .secondary()
-                                        .xsmall()
-                                        .label("+")
-                                        .on_click(cx.listener(move |this, _, w, cx| {
-                                            this.update_selected_image(
-                                                None,
-                                                None,
-                                                Some((scale_pct + 10).min(100)),
-                                                w,
-                                                cx,
-                                            );
-                                        })),
-                                ),
-                        ))
-                        .child(ZedPropertyRow::new(
-                            "Auto-invert",
-                            Switch::new("img-auto-invert")
-                                .checked(auto_invert)
-                                .on_change(cx.listener(|this, checked: &bool, w, cx| {
-                                    this.update_selected_image(None, Some(*checked), None, w, cx);
-                                })),
-                        )),
-                )
-                .into_any_element()
+                .child(TweakSegmentedRow::new(
+                    "img-bin-seg",
+                    "Binarize",
+                    vec!["Auto".into(), "Thresh".into(), "Dither".into()],
+                    match binarize {
+                        ImageBinarize::Auto => 0,
+                        ImageBinarize::Threshold => 1,
+                        ImageBinarize::Dither => 2,
+                    },
+                    cx.listener(|this, idx: &usize, w, cx| {
+                        let next = match *idx {
+                            0 => ImageBinarize::Auto,
+                            1 => ImageBinarize::Threshold,
+                            _ => ImageBinarize::Dither,
+                        };
+                        this.update_selected_image(Some(next), None, None, w, cx);
+                    }),
+                ))
+                .child(TweakSliderRow::new(
+                    "img-scale-slider",
+                    "Scale",
+                    scale_pct as f32,
+                    20.0,
+                    100.0,
+                    5.0,
+                    format!("{scale_pct}%"),
+                    cx.listener(|this, val: &f32, w, cx| {
+                        this.update_selected_image(
+                            None,
+                            None,
+                            Some(val.round().clamp(20.0, 100.0) as u8),
+                            w,
+                            cx,
+                        );
+                    }),
+                ))
+                .child(TweakCheckboxRow::new(
+                    "img-auto-invert",
+                    "Auto-invert",
+                    auto_invert,
+                    cx.listener(|this, checked: &bool, w, cx| {
+                        this.update_selected_image(None, Some(*checked), None, w, cx);
+                    }),
+                ))
         }
         BlockKind::Spacer { width_mm, cut_mark } => {
             let width_mm = *width_mm;
             let cut_mark = *cut_mark;
-            ZedPanel::new()
-                .child(ZedPropertyRow::new(
-                    "Width (mm)",
-                    h_flex()
-                        .gap_1()
-                        .items_center()
-                        .child(
-                            Button::new("sp-w-dec")
-                                .secondary()
-                                .xsmall()
-                                .label("-")
-                                .on_click(cx.listener(move |this, _, w, cx| {
-                                    this.update_selected_spacer(
-                                        Some((width_mm - 1.0).max(0.5)),
-                                        None,
-                                        w,
-                                        cx,
-                                    );
-                                })),
-                        )
-                        .child(
-                            div()
-                                .w(px(52.))
-                                .text_center()
-                                .text_xs()
-                                .font_family(theme.mono_font_family.clone())
-                                .child(format!("{width_mm:.1} mm")),
-                        )
-                        .child(
-                            Button::new("sp-w-inc")
-                                .secondary()
-                                .xsmall()
-                                .label("+")
-                                .on_click(cx.listener(move |this, _, w, cx| {
-                                    this.update_selected_spacer(
-                                        Some((width_mm + 1.0).min(40.0)),
-                                        None,
-                                        w,
-                                        cx,
-                                    );
-                                })),
-                        ),
+            folder
+                .child(TweakSliderRow::new(
+                    "spacer-width-slider",
+                    "Width",
+                    width_mm,
+                    0.5,
+                    40.0,
+                    0.5,
+                    format!("{width_mm:.1} mm"),
+                    cx.listener(|this, val: &f32, w, cx| {
+                        this.update_selected_spacer(Some(*val), None, w, cx);
+                    }),
                 ))
-                .child(ZedPropertyRow::new(
-                    "Dashed Cut Mark",
-                    Switch::new("sp-cut-mark")
-                        .checked(cut_mark)
-                        .on_change(cx.listener(|this, checked: &bool, w, cx| {
-                            this.update_selected_spacer(None, Some(*checked), w, cx);
-                        })),
+                .child(TweakCheckboxRow::new(
+                    "sp-cut-mark",
+                    "Cut Mark",
+                    cut_mark,
+                    cx.listener(|this, checked: &bool, w, cx| {
+                        this.update_selected_spacer(None, Some(*checked), w, cx);
+                    }),
                 ))
-                .into_any_element()
         }
     }
 }
@@ -687,6 +471,7 @@ fn render_block_controls(
 fn render_font_picker(
     view: &LabelAppView,
     current_font: &str,
+    tokens: &AppTokens,
     cx: &mut Context<LabelAppView>,
 ) -> AnyElement {
     let fonts = view.available_fonts.clone();
@@ -700,10 +485,35 @@ fn render_font_picker(
                 .secondary()
                 .xsmall()
                 .w_full()
-                .label(current_font.to_string()),
+                .h(px(22.))
+                .px(px(6.))
+                .rounded(px(3.))
+                .bg(tokens.control_bg)
+                .border_1()
+                .border_color(tokens.border)
+                .child(
+                    h_flex()
+                        .w_full()
+                        .justify_between()
+                        .items_center()
+                        .child(
+                            div()
+                                .text_size(px(10.))
+                                .font_weight(FontWeight::MEDIUM)
+                                .text_color(tokens.text)
+                                .truncate()
+                                .child(current_font.to_string()),
+                        )
+                        .child(
+                            div()
+                                .text_size(px(10.))
+                                .text_color(tokens.muted)
+                                .child(IconName::ChevronDown),
+                        ),
+                ),
         )
         .content(move |_, _window, cx| {
-            let theme = cx.theme().clone();
+            let tokens = AppTokens::from_theme(cx.theme());
             let entity = entity.clone();
             let search_state = entity.read(cx).font_search_state.clone();
             let query = search_state.read(cx).value().to_lowercase();
@@ -731,8 +541,8 @@ fn render_font_picker(
                             .py_1()
                             .rounded(px(3.))
                             .text_xs()
-                            .text_color(theme.foreground)
-                            .hover(|s| s.bg(theme.list_hover))
+                            .text_color(tokens.text)
+                            .hover(|s| s.bg(tokens.hover_row_bg))
                             .cursor_pointer()
                             .on_click(move |_, window, cx| {
                                 let chosen = name_for_click.clone();

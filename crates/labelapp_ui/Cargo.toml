@@ -15,4 +15,5 @@ rfd.workspace = true
 image.workspace = true
 smallvec.workspace = true
 async-channel.workspace = true
+chrono.workspace = true
 log.workspace = true

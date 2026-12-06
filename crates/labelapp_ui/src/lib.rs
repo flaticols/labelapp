@@ -20,10 +20,10 @@ pub(crate) fn open_main_window(cx: &mut App) -> Option<(AnyWindowHandle, Entity<
     }
     options.window_bounds = Some(WindowBounds::Windowed(Bounds::centered(
         None,
-        size(px(1160.), px(740.)),
+        size(px(1320.), px(820.)),
         cx,
     )));
-    options.window_min_size = Some(size(px(880.), px(560.)));
+    options.window_min_size = Some(size(px(960.), px(600.)));
 
     let opened = gpui_kit::open_window(options, cx, |window, cx| {
         Theme::sync_system_appearance(Some(window), cx);

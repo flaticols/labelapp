@@ -1,24 +1,30 @@
 use crate::placeholders::placeholder_content;
 use crate::sidebar::{render_right_sidebar, render_sidebar};
 use gpui_kit::assets::IconName;
+use gpui_kit::base::ElementExt as _;
 use gpui_kit::component::button::{Button, ButtonVariants as _};
 use gpui_kit::component::input::{Input, InputEvent, InputState, TextareaState};
 use gpui_kit::component::notification::{Notification, NotificationType};
-use gpui_kit::component::resizable::{h_resizable, resizable_panel};
+use gpui_kit::component::resizable::{HandleEdge, resize_handle};
 use gpui_kit::component::status_bar::StatusBar;
 use gpui_kit::component::{
     ActiveTheme as _, Sizable as _, TitleBar, WindowExt as _, h_flex, v_flex,
 };
+use gpui_kit::prelude::FluentBuilder as _;
 use gpui_kit::*;
-use labelapp_components_ui::{PreviewZoom, PrinterStatusPill, TapePreviewCanvas};
+use labelapp_components_ui::{
+    AppTokens, BatchFilmstrip, BatchFilmstripItem, PreviewZoom, PrinterStatusPill,
+    TapePreviewCanvas,
+};
 use labelapp_core::{
     AppConfig, BarcodeSymbology, BatchMode, BatchSpec, HistoryEntry, ImageBinarize, LabelBlock,
     LabelDesign, LocalStore, QrEcLevel, RenderedLabel, StripRenderer, TapeSpec, TemplateSummary,
-    composite_tape_preview, default_e720bt_device_info,
+    composite_tape_preview, default_e720bt_device_info, tape_palette,
 };
 use labelapp_printer::{PrintTarget, PrinterEvent, PrinterService, PrinterSnapshot};
 use ptouch_core::CancellationToken;
 use std::cell::Cell;
+use std::rc::Rc;
 use std::sync::Arc;
 
 gpui_kit::actions!(
@@ -47,11 +53,41 @@ pub enum SidebarTab {
     Library,
 }
 
-#[derive(Debug, Clone, Copy, PartialEq, Eq)]
-pub enum RightSidebarTab {
-    Block,
-    Inspector,
-    Batch,
+#[derive(Debug, Clone, Copy)]
+pub struct TweakFolders {
+    pub margins: bool,
+    pub block: bool,
+    pub telemetry: bool,
+    pub actions: bool,
+    pub tape_stock: bool,
+    pub print_job: bool,
+    pub batch_mode: bool,
+}
+
+impl Default for TweakFolders {
+    fn default() -> Self {
+        Self {
+            block: true,
+            tape_stock: false,
+            margins: false,
+            print_job: false,
+            actions: false,
+            telemetry: false,
+            batch_mode: false,
+        }
+    }
+}
+
+#[derive(Clone, Copy, PartialEq, Eq)]
+enum DragSidebar {
+    Left,
+    Right,
+}
+
+impl Render for DragSidebar {
+    fn render(&mut self, _: &mut Window, _: &mut Context<Self>) -> impl IntoElement {
+        Empty
+    }
 }
 
 struct PendingPrint {
@@ -92,7 +128,10 @@ pub struct LabelAppView {
 
     pub selected_block_id: u64,
     pub sidebar_tab: SidebarTab,
-    pub right_sidebar_tab: RightSidebarTab,
+    pub left_sidebar_width: Pixels,
+    pub right_sidebar_width: Pixels,
+    main_split_bounds: Rc<Cell<Bounds<Pixels>>>,
+    pub folders: TweakFolders,
     pub available_fonts: Vec<String>,
 
     pub text_area_state: Entity<TextareaState>,
@@ -107,6 +146,9 @@ pub struct LabelAppView {
     pub preview_image: Option<Arc<RenderImage>>,
     pub zoom: PreviewZoom,
     pub pixel_grid: bool,
+    pub strip_width_history: Vec<f32>,
+    pub printer_logs: Vec<String>,
+    pub batch_filmstrip_items: Vec<BatchFilmstripItem>,
 
     pub templates: Vec<TemplateSummary>,
     pub history: Vec<HistoryEntry>,
@@ -129,8 +171,10 @@ impl LabelAppView {
         let templates = store.list_templates().unwrap_or_default();
         let history = store.load_history();
 
-        let mut design = LabelDesign::default();
-        design.tape = config.offline_tape;
+        let design = LabelDesign {
+            tape: config.offline_tape,
+            ..Default::default()
+        };
         let selected_block_id = design.blocks.first().map(|b| b.id).unwrap_or(1);
 
         let batch = BatchSpec::default();
@@ -141,7 +185,7 @@ impl LabelAppView {
         let text_area_state = cx.new(|cx| {
             TextareaState::new(window, cx)
                 .placeholder("Type label text...")
-                .rows(5)
+                .auto_grow(1, 4)
         });
         let code_value_state =
             cx.new(|cx| InputState::new(window, cx).placeholder("Enter a value to encode…"));
@@ -150,7 +194,7 @@ impl LabelAppView {
         let batch_list_state = cx.new(|cx| {
             TextareaState::new(window, cx)
                 .placeholder("ETH-01\nETH-02\nETH-03")
-                .rows(4)
+                .auto_grow(3, 6)
         });
         let font_search_state =
             cx.new(|cx| InputState::new(window, cx).placeholder("Search fonts..."));
@@ -169,6 +213,11 @@ impl LabelAppView {
         let printer_service = PrinterService::spawn();
         let events_rx = printer_service.events_rx.clone();
 
+        let initial_len = rendered.length_mm;
+        let initial_w = rendered.bitmap.width();
+        let initial_h = rendered.printable_px;
+        let initial_dpi = rendered.dpi;
+
         let mut view = Self {
             focus_handle: cx.focus_handle(),
             store,
@@ -181,7 +230,10 @@ impl LabelAppView {
 
             selected_block_id,
             sidebar_tab: SidebarTab::Blocks,
-            right_sidebar_tab: RightSidebarTab::Block,
+            left_sidebar_width: px(248.),
+            right_sidebar_width: px(280.),
+            main_split_bounds: Rc::new(Cell::new(Bounds::default())),
+            folders: TweakFolders::default(),
             available_fonts: fonts,
             text_area_state: text_area_state.clone(),
             code_value_state: code_value_state.clone(),
@@ -194,6 +246,18 @@ impl LabelAppView {
             preview_image: None,
             zoom: PreviewZoom::Fit,
             pixel_grid: false,
+            strip_width_history: vec![initial_len],
+            printer_logs: vec![
+                format!(
+                    "[{}] Render {initial_w}×{initial_h} @ {initial_dpi}dpi",
+                    chrono::Local::now().format("%H:%M:%S")
+                ),
+                format!(
+                    "[{}] Scanning USB for PT-E720BT…",
+                    chrono::Local::now().format("%H:%M:%S")
+                ),
+            ],
+            batch_filmstrip_items: Vec::new(),
             templates,
             history,
             printer_service,
@@ -304,8 +368,13 @@ impl LabelAppView {
             return;
         }
         self.selected_block_id = id;
+        self.folders.block = true;
         self.sync_inputs_from_selection(window, cx);
-        self.show_right_tab(RightSidebarTab::Block, cx);
+        if self.config.show_right_inspector {
+            cx.notify();
+        } else {
+            self.toggle_inspector(cx);
+        }
     }
 
     pub fn add_block(
@@ -369,8 +438,8 @@ impl LabelAppView {
         window: &mut Window,
         cx: &mut Context<Self>,
     ) {
-        if let Some(blk) = self.selected_block_mut() {
-            if let labelapp_core::BlockKind::Text {
+        if let Some(blk) = self.selected_block_mut()
+            && let labelapp_core::BlockKind::Text {
                 font_family,
                 font_size_px,
                 align,
@@ -379,16 +448,15 @@ impl LabelAppView {
                 invert,
                 ..
             } = &mut blk.kind
-            {
-                f(TextPatch {
-                    font_family,
-                    font_size_px,
-                    align,
-                    vertical_margin_px,
-                    center_vertically,
-                    invert,
-                });
-            }
+        {
+            f(TextPatch {
+                font_family,
+                font_size_px,
+                align,
+                vertical_margin_px,
+                center_vertically,
+                invert,
+            });
         }
         self.recompute_batch_and_preview(window, cx);
     }
@@ -400,17 +468,16 @@ impl LabelAppView {
         window: &mut Window,
         cx: &mut Context<Self>,
     ) {
-        if let Some(blk) = self.selected_block_mut() {
-            if let labelapp_core::BlockKind::QrCode {
+        if let Some(blk) = self.selected_block_mut()
+            && let labelapp_core::BlockKind::QrCode {
                 ec_level,
                 quiet_zone: qz,
                 ..
             } = &mut blk.kind
-            {
-                ec(ec_level);
-                if let Some(next_qz) = quiet_zone {
-                    *qz = next_qz;
-                }
+        {
+            ec(ec_level);
+            if let Some(next_qz) = quiet_zone {
+                *qz = next_qz;
             }
         }
         self.recompute_batch_and_preview(window, cx);
@@ -424,23 +491,22 @@ impl LabelAppView {
         window: &mut Window,
         cx: &mut Context<Self>,
     ) {
-        if let Some(blk) = self.selected_block_mut() {
-            if let labelapp_core::BlockKind::Barcode {
+        if let Some(blk) = self.selected_block_mut()
+            && let labelapp_core::BlockKind::Barcode {
                 symbology,
                 module_width_px,
                 show_text: st,
                 ..
             } = &mut blk.kind
-            {
-                if let Some(s) = sym {
-                    *symbology = s;
-                }
-                if let Some(w) = mod_w {
-                    *module_width_px = w;
-                }
-                if let Some(v) = show_text {
-                    *st = v;
-                }
+        {
+            if let Some(s) = sym {
+                *symbology = s;
+            }
+            if let Some(w) = mod_w {
+                *module_width_px = w;
+            }
+            if let Some(v) = show_text {
+                *st = v;
             }
         }
         self.recompute_batch_and_preview(window, cx);
@@ -454,23 +520,22 @@ impl LabelAppView {
         window: &mut Window,
         cx: &mut Context<Self>,
     ) {
-        if let Some(blk) = self.selected_block_mut() {
-            if let labelapp_core::BlockKind::Image {
+        if let Some(blk) = self.selected_block_mut()
+            && let labelapp_core::BlockKind::Image {
                 binarize: b,
                 auto_invert: ai,
                 scale_pct: sp,
                 ..
             } = &mut blk.kind
-            {
-                if let Some(v) = binarize {
-                    *b = v;
-                }
-                if let Some(v) = auto_invert {
-                    *ai = v;
-                }
-                if let Some(v) = scale_pct {
-                    *sp = v;
-                }
+        {
+            if let Some(v) = binarize {
+                *b = v;
+            }
+            if let Some(v) = auto_invert {
+                *ai = v;
+            }
+            if let Some(v) = scale_pct {
+                *sp = v;
             }
         }
         self.recompute_batch_and_preview(window, cx);
@@ -483,18 +548,17 @@ impl LabelAppView {
         window: &mut Window,
         cx: &mut Context<Self>,
     ) {
-        if let Some(blk) = self.selected_block_mut() {
-            if let labelapp_core::BlockKind::Spacer {
+        if let Some(blk) = self.selected_block_mut()
+            && let labelapp_core::BlockKind::Spacer {
                 width_mm: wm,
                 cut_mark: cm,
             } = &mut blk.kind
-            {
-                if let Some(v) = width_mm {
-                    *wm = v;
-                }
-                if let Some(v) = cut_mark {
-                    *cm = v;
-                }
+        {
+            if let Some(v) = width_mm {
+                *wm = v;
+            }
+            if let Some(v) = cut_mark {
+                *cm = v;
             }
         }
         self.recompute_batch_and_preview(window, cx);
@@ -505,10 +569,10 @@ impl LabelAppView {
             .add_filter("Images", &["png", "jpg", "jpeg", "webp", "svg", "svgz"])
             .pick_file();
         if let Some(path) = picked {
-            if let Some(blk) = self.selected_block_mut() {
-                if let labelapp_core::BlockKind::Image { path: slot, .. } = &mut blk.kind {
-                    *slot = Some(path);
-                }
+            if let Some(blk) = self.selected_block_mut()
+                && let labelapp_core::BlockKind::Image { path: slot, .. } = &mut blk.kind
+            {
+                *slot = Some(path);
             }
             self.recompute_batch_and_preview(window, cx);
         }
@@ -551,10 +615,10 @@ impl LabelAppView {
         window: &mut Window,
         cx: &mut Context<Self>,
     ) {
-        if let Some(blk) = self.selected_block_mut() {
-            if let labelapp_core::BlockKind::Text { content, .. } = &mut blk.kind {
-                *content = value;
-            }
+        if let Some(blk) = self.selected_block_mut()
+            && let labelapp_core::BlockKind::Text { content, .. } = &mut blk.kind
+        {
+            *content = value;
         }
         self.recompute_batch_and_preview(window, cx);
     }
@@ -615,6 +679,15 @@ impl LabelAppView {
         self.syncing_inputs = false;
     }
 
+    pub fn push_log(&mut self, message: impl Into<String>) {
+        let ts = chrono::Local::now().format("%H:%M:%S");
+        self.printer_logs.push(format!("[{ts}] {}", message.into()));
+        if self.printer_logs.len() > 40 {
+            let drain = self.printer_logs.len() - 40;
+            self.printer_logs.drain(0..drain);
+        }
+    }
+
     fn recompute_batch_and_preview(&mut self, window: &mut Window, cx: &mut Context<Self>) {
         match self.batch.expand(&self.design) {
             Ok(labels) => {
@@ -631,6 +704,41 @@ impl LabelAppView {
             }
         }
         self.rebuild_preview(window, cx);
+        self.rebuild_batch_filmstrip();
+    }
+
+    fn rebuild_batch_filmstrip(&mut self) {
+        if self.batch_labels.len() <= 1 || self.batch_error.is_some() {
+            self.batch_filmstrip_items.clear();
+            return;
+        }
+        let device = self.active_device_info();
+        let fallback_len = self.rendered.length_mm;
+        let palette = tape_palette(self.design.tape);
+        let max_render = 24usize;
+        self.batch_filmstrip_items = self
+            .batch_labels
+            .iter()
+            .enumerate()
+            .map(|(idx, lbl)| {
+                let length_mm = if idx < max_render {
+                    self.renderer
+                        .render(lbl, &device)
+                        .map(|r| r.length_mm)
+                        .unwrap_or(fallback_len)
+                } else {
+                    fallback_len
+                };
+                BatchFilmstripItem {
+                    index: idx,
+                    label: lbl.summary(),
+                    length_mm,
+                    tape_rgb: palette.tape_rgb,
+                    ink_rgb: palette.ink_rgb,
+                    is_clear: palette.is_clear,
+                }
+            })
+            .collect();
     }
 
     pub fn rebuild_preview(&mut self, window: &mut Window, cx: &mut Context<Self>) {
@@ -651,6 +759,23 @@ impl LabelAppView {
             ) {
                 let frame = image::Frame::new(buf);
                 self.preview_image = Some(Arc::new(RenderImage::new(smallvec::smallvec![frame])));
+            }
+            let next_len = rendered.length_mm;
+            let changed_len = self
+                .strip_width_history
+                .last()
+                .is_none_or(|prev| (prev - next_len).abs() >= 0.05);
+            if changed_len {
+                self.strip_width_history.push(next_len);
+                if self.strip_width_history.len() > 24 {
+                    let drain = self.strip_width_history.len() - 24;
+                    self.strip_width_history.drain(0..drain);
+                }
+                self.push_log(format!(
+                    "Rasterize {next_len:.1}mm ({}×{}px)",
+                    rendered.bitmap.width(),
+                    rendered.printable_px
+                ));
             }
             self.rendered = rendered;
         }
@@ -679,12 +804,14 @@ impl LabelAppView {
 
     pub fn refresh_printer(&mut self, cx: &mut Context<Self>) {
         self.status_message = "Refreshing USB…".to_string();
+        self.push_log("Scanning USB bus…");
         self.printer_service.refresh();
         cx.notify();
     }
 
     pub fn feed_and_cut(&mut self, cx: &mut Context<Self>) {
         self.status_message = "Feeding & cutting tape…".to_string();
+        self.push_log("Feed & cut requested");
         self.printer_service.feed_and_cut();
         cx.notify();
     }
@@ -780,6 +907,7 @@ impl LabelAppView {
                     cancellation,
                 ));
                 self.status_message = format!("Queued {total} label(s)…");
+                self.push_log(format!("Queued {total} label(s) to {}", printer.model_name));
                 cx.notify();
             }
             Err(err) => self.show_printer_error(err, window, cx),
@@ -799,6 +927,7 @@ impl LabelAppView {
                 if !self.is_printing() {
                     self.status_message = "USB disconnected · Simulator mode".to_string();
                 }
+                self.push_log("USB disconnected · Simulator mode");
                 self.recompute_batch_and_preview(window, cx);
             }
             PrinterEvent::Connected(snap) => {
@@ -824,6 +953,7 @@ impl LabelAppView {
                         format!("{} · No tape loaded", snap.model_name)
                     };
                 }
+                self.push_log(format!("USB {} connected", snap.model_name));
                 self.printer = Some(snap);
                 self.recompute_batch_and_preview(window, cx);
             }
@@ -856,6 +986,7 @@ impl LabelAppView {
                     format!("Printed {printed} label(s).")
                 };
                 self.status_message = msg.clone();
+                self.push_log(msg.clone());
                 window.push_notification(
                     Notification::new()
                         .title("Print Complete")
@@ -1013,14 +1144,13 @@ impl LabelAppView {
         crate::menu::MenuState {
             show_left_sidebar: self.config.show_left_sidebar,
             show_right_inspector: self.config.show_right_inspector,
-            show_batch: self.config.show_right_inspector
-                && self.right_sidebar_tab == RightSidebarTab::Batch,
+            show_batch: self.config.show_right_inspector && self.folders.batch_mode,
             zoom: self.zoom,
             pixel_grid: self.pixel_grid,
         }
     }
 
-    fn sync_menus(&self, cx: &App) {
+    pub(crate) fn sync_menus(&self, cx: &App) {
         crate::menu::sync_menus(self.menu_state(), cx);
     }
 
@@ -1211,24 +1341,13 @@ impl LabelAppView {
     }
 
     fn toggle_batch(&mut self, cx: &mut Context<Self>) {
-        let tab = if self.config.show_right_inspector
-            && self.right_sidebar_tab == RightSidebarTab::Batch
-        {
-            RightSidebarTab::Block
-        } else {
-            RightSidebarTab::Batch
-        };
-        self.show_right_tab(tab, cx);
-    }
-
-    fn show_right_tab(&mut self, tab: RightSidebarTab, cx: &mut Context<Self>) {
-        self.right_sidebar_tab = tab;
-        if self.config.show_right_inspector {
-            self.sync_menus(cx);
-            cx.notify();
-        } else {
-            self.toggle_inspector(cx);
+        self.folders.batch_mode = !self.folders.batch_mode;
+        if self.folders.batch_mode && !self.config.show_right_inspector {
+            self.config.show_right_inspector = true;
+            let _ = self.store.save_config(&self.config);
         }
+        self.sync_menus(cx);
+        cx.notify();
     }
 
     fn toggle_inspector(&mut self, cx: &mut Context<Self>) {
@@ -1245,32 +1364,222 @@ impl Render for LabelAppView {
             self.focus_handle.focus(window, cx);
         }
         let theme = cx.theme().clone();
+        let tokens = AppTokens::from_theme(&theme);
         let printing = self.is_printing();
 
-        let titlebar = TitleBar::new().h(px(36.)).child(
+        let batch_total = self.batch_labels.len();
+        let batch_index = self.batch_preview_index;
+
+        let preview_controls = h_flex()
+            .flex_shrink_0()
+            .gap(px(8.))
+            .items_center()
+            .child(
+                div()
+                    .text_size(px(10.5))
+                    .font_family(tokens.mono_font.clone())
+                    .text_color(tokens.muted)
+                    .child(format!(
+                        "{:.1} × {} mm",
+                        self.rendered.length_mm, self.design.tape.width_mm
+                    )),
+            )
+            .child(div().w(px(1.)).h(px(14.)).bg(tokens.border))
+            .when(batch_total > 1, |this| {
+                let prev_ok = batch_index > 0;
+                let next_ok = batch_index + 1 < batch_total;
+                this.child(
+                    h_flex()
+                        .gap(px(4.))
+                        .items_center()
+                        .child(
+                            div()
+                                .id("tb-batch-prev")
+                                .w(px(18.))
+                                .h(px(22.))
+                                .rounded(px(4.))
+                                .flex()
+                                .items_center()
+                                .justify_center()
+                                .text_size(px(11.))
+                                .text_color(if prev_ok {
+                                    tokens.text
+                                } else {
+                                    tokens.muted.alpha(0.35)
+                                })
+                                .when(prev_ok, |this| {
+                                    this.cursor_pointer()
+                                        .hover(|s| s.bg(tokens.control_bg))
+                                        .on_mouse_down(MouseButton::Left, |_, window, _| {
+                                            window.prevent_default();
+                                        })
+                                        .on_click(cx.listener(|this, _, w, cx| {
+                                            this.batch_preview_index =
+                                                this.batch_preview_index.saturating_sub(1);
+                                            this.rebuild_preview(w, cx);
+                                        }))
+                                })
+                                .child(IconName::ChevronLeft),
+                        )
+                        .child(
+                            div()
+                                .text_size(px(10.))
+                                .font_family(tokens.mono_font.clone())
+                                .text_color(tokens.text)
+                                .child(format!("{} / {}", batch_index + 1, batch_total)),
+                        )
+                        .child(
+                            div()
+                                .id("tb-batch-next")
+                                .w(px(18.))
+                                .h(px(22.))
+                                .rounded(px(4.))
+                                .flex()
+                                .items_center()
+                                .justify_center()
+                                .text_size(px(11.))
+                                .text_color(if next_ok {
+                                    tokens.text
+                                } else {
+                                    tokens.muted.alpha(0.35)
+                                })
+                                .when(next_ok, |this| {
+                                    this.cursor_pointer()
+                                        .hover(|s| s.bg(tokens.control_bg))
+                                        .on_mouse_down(MouseButton::Left, |_, window, _| {
+                                            window.prevent_default();
+                                        })
+                                        .on_click(cx.listener(|this, _, w, cx| {
+                                            if this.batch_preview_index + 1
+                                                < this.batch_labels.len()
+                                            {
+                                                this.batch_preview_index += 1;
+                                                this.rebuild_preview(w, cx);
+                                            }
+                                        }))
+                                })
+                                .child(IconName::ChevronRight),
+                        ),
+                )
+            })
+            .child(
+                h_flex()
+                    .gap(px(2.))
+                    .items_center()
+                    .children(
+                        [
+                            PreviewZoom::Fit,
+                            PreviewZoom::Scale100,
+                            PreviewZoom::Scale200,
+                            PreviewZoom::Scale300,
+                        ]
+                        .into_iter()
+                        .enumerate()
+                        .map(|(i, z)| {
+                            let active = self.zoom == z;
+                            div()
+                                .id(("tb-zoom", i))
+                                .w(px(30.))
+                                .h(px(22.))
+                                .rounded(px(4.))
+                                .cursor_pointer()
+                                .flex()
+                                .items_center()
+                                .justify_center()
+                                .text_size(px(10.))
+                                .font_weight(if active {
+                                    FontWeight::SEMIBOLD
+                                } else {
+                                    FontWeight::MEDIUM
+                                })
+                                .when(active, |this| {
+                                    this.bg(tokens.accent).text_color(tokens.accent_fg)
+                                })
+                                .when(!active, |this| {
+                                    this.text_color(tokens.muted)
+                                        .hover(|s| s.bg(tokens.control_bg).text_color(tokens.text))
+                                })
+                                .on_mouse_down(MouseButton::Left, |_, window, _| {
+                                    window.prevent_default();
+                                })
+                                .on_click(cx.listener(move |this, _, _, cx| {
+                                    this.set_zoom(z, cx);
+                                }))
+                                .child(z.label())
+                        }),
+                    )
+                    .child(
+                        div()
+                            .id("tb-toggle-pixel-grid")
+                            .ml(px(4.))
+                            .w(px(24.))
+                            .h(px(22.))
+                            .rounded(px(4.))
+                            .cursor_pointer()
+                            .flex()
+                            .items_center()
+                            .justify_center()
+                            .text_size(px(11.))
+                            .when(self.pixel_grid, |this| {
+                                this.bg(tokens.accent).text_color(tokens.accent_fg)
+                            })
+                            .when(!self.pixel_grid, |this| {
+                                this.bg(tokens.control_bg)
+                                    .border_1()
+                                    .border_color(tokens.border)
+                                    .text_color(tokens.muted)
+                                    .hover(|s| s.text_color(tokens.text))
+                            })
+                            .tooltip(|w, cx| {
+                                gpui_kit::component::tooltip::Tooltip::new(
+                                    "Toggle 180 DPI Pixel Grid (⌘')",
+                                )
+                                .build(w, cx)
+                            })
+                            .on_mouse_down(MouseButton::Left, |_, window, _| {
+                                window.prevent_default();
+                            })
+                            .on_click(cx.listener(|this, _, w, cx| {
+                                this.toggle_pixel_grid(w, cx);
+                            }))
+                            .child(IconName::Grid2x2),
+                    ),
+            );
+
+        let titlebar = TitleBar::new().h(px(38.)).child(
             h_flex()
                 .w_full()
-                .pr_3()
+                .pr(px(10.))
+                .gap(px(10.))
                 .justify_between()
                 .items_center()
                 .child(
                     h_flex()
-                        .gap_2p5()
+                        .min_w_0()
+                        .gap(px(10.))
                         .items_center()
                         .child(
                             Button::new("tb-left-pane")
-                                .ghost()
+                                .secondary()
                                 .small()
+                                .w(px(26.))
+                                .h(px(24.))
+                                .rounded(px(4.))
+                                .bg(tokens.control_bg)
+                                .border_1()
+                                .border_color(tokens.border)
                                 .icon(IconName::PanelLeft)
                                 .tooltip("Toggle Left Sidebar (⌘\\)")
                                 .on_click(cx.listener(|this, _, _, cx| this.toggle_sidebar(cx))),
                         )
-                        .child(div().w(px(1.)).h(px(16.)).bg(theme.border))
+                        .child(div().w(px(1.)).h(px(16.)).bg(tokens.border))
                         .child(
                             div()
-                                .text_sm()
-                                .font_weight(FontWeight::MEDIUM)
-                                .text_color(theme.foreground)
+                                .min_w_0()
+                                .text_size(px(13.))
+                                .font_weight(FontWeight::SEMIBOLD)
+                                .text_color(tokens.text)
+                                .truncate()
                                 .child(self.design.name.clone()),
                         )
                         .child(PrinterStatusPill::new(
@@ -1287,15 +1596,22 @@ impl Render for LabelAppView {
                             }),
                         )),
                 )
+                .child(preview_controls)
                 .child(
                     h_flex()
-                        .gap_1p5()
+                        .flex_shrink_0()
+                        .gap(px(8.))
                         .items_center()
                         .child(
                             Button::new("tb-save")
                                 .secondary()
                                 .small()
-                                .icon(IconName::Save)
+                                .h(px(24.))
+                                .px(px(12.))
+                                .rounded(px(5.))
+                                .bg(tokens.control_bg)
+                                .border_1()
+                                .border_color(tokens.border)
                                 .label("Save")
                                 .tooltip("Save Template (⌘S)")
                                 .on_click(cx.listener(|this, _, w, cx| {
@@ -1305,6 +1621,9 @@ impl Render for LabelAppView {
                         .child({
                             let mut btn = Button::new("tb-print")
                                 .small()
+                                .h(px(24.))
+                                .px(px(12.))
+                                .rounded(px(5.))
                                 .icon(if printing {
                                     IconName::Square
                                 } else {
@@ -1322,11 +1641,17 @@ impl Render for LabelAppView {
                             }
                             btn
                         })
-                        .child(div().w(px(1.)).h(px(16.)).bg(theme.border))
+                        .child(div().w(px(1.)).h(px(16.)).bg(tokens.border))
                         .child(
                             Button::new("tb-right-pane")
-                                .ghost()
+                                .secondary()
                                 .small()
+                                .w(px(26.))
+                                .h(px(24.))
+                                .rounded(px(4.))
+                                .bg(tokens.control_bg)
+                                .border_1()
+                                .border_color(tokens.border)
                                 .icon(IconName::PanelRight)
                                 .tooltip("Toggle Right Sidebar (⌘⇧\\)")
                                 .on_click(cx.listener(|this, _, _, cx| this.toggle_inspector(cx))),
@@ -1334,71 +1659,158 @@ impl Render for LabelAppView {
                 ),
         );
 
+        let filmstrip = if !self.batch_filmstrip_items.is_empty() {
+            let title = match &self.batch.mode {
+                BatchMode::Sequence { start, end, .. } => {
+                    format!("BATCH SEQUENCE · n = {start}..{end}")
+                }
+                BatchMode::List { .. } => {
+                    format!("BATCH LIST · {} items", self.batch_filmstrip_items.len())
+                }
+                BatchMode::Single => "BATCH".to_string(),
+            };
+            let count_label = format!("{} labels queued", self.batch_filmstrip_items.len());
+            Some(BatchFilmstrip::new(
+                title,
+                count_label,
+                self.batch_filmstrip_items.clone(),
+                self.batch_preview_index,
+                cx.listener_fn(|this, idx, w, cx| {
+                    this.batch_preview_index = idx;
+                    this.rebuild_preview(w, cx);
+                }),
+            ))
+        } else {
+            None
+        };
+
         let preview = TapePreviewCanvas::new(
             self.preview_image.clone(),
             self.rendered.bitmap.width(),
             self.rendered.bitmap.height(),
+            self.rendered.printable_px,
+            self.rendered.dpi,
             self.rendered.length_mm,
-            self.design.tape.width_mm,
             self.zoom,
-            self.pixel_grid,
             self.rendered.warnings.clone(),
-            self.batch_preview_index,
-            self.batch_labels.len(),
-            cx.listener_fn(|this, z, _, cx| {
-                this.set_zoom(z, cx);
-            }),
-            cx.listener_fn0(|this, w, cx| {
-                this.toggle_pixel_grid(w, cx);
-            }),
-            cx.listener_fn0(|this, w, cx| {
-                this.batch_preview_index = this.batch_preview_index.saturating_sub(1);
-                this.rebuild_preview(w, cx);
-            }),
-            cx.listener_fn0(|this, w, cx| {
-                if this.batch_preview_index + 1 < this.batch_labels.len() {
-                    this.batch_preview_index += 1;
-                    this.rebuild_preview(w, cx);
-                }
-            }),
-        );
+        )
+        .filmstrip(filmstrip);
 
-        let mut main_split = h_resizable("main-split");
+        let split_bounds_prepaint = self.main_split_bounds.clone();
+        let split_bounds_drag = self.main_split_bounds.clone();
+
+        let mut main_split = h_flex()
+            .id("main-split")
+            .size_full()
+            .on_prepaint(move |bounds, _, _| {
+                split_bounds_prepaint.set(bounds);
+            })
+            .on_drag_move::<DragSidebar>(cx.listener(
+                move |this, event: &DragMoveEvent<DragSidebar>, _, cx| {
+                    let bounds = split_bounds_drag.get();
+                    if f32::from(bounds.size.width) <= 1.0 {
+                        return;
+                    }
+                    match event.drag(cx) {
+                        DragSidebar::Left => {
+                            let next = (event.event.position.x - bounds.origin.x)
+                                .clamp(px(200.), px(360.));
+                            if this.left_sidebar_width != next {
+                                this.left_sidebar_width = next;
+                                cx.notify();
+                            }
+                        }
+                        DragSidebar::Right => {
+                            let next = (bounds.right() - event.event.position.x)
+                                .clamp(px(240.), px(380.));
+                            if this.right_sidebar_width != next {
+                                this.right_sidebar_width = next;
+                                cx.notify();
+                            }
+                        }
+                    }
+                },
+            ));
+
         if self.config.show_left_sidebar {
             main_split = main_split.child(
-                resizable_panel()
-                    .size(px(250.))
-                    .size_range(px(190.)..px(380.))
-                    .child(render_sidebar(self, cx)),
+                div()
+                    .w(self.left_sidebar_width)
+                    .h_full()
+                    .flex_shrink_0()
+                    .relative()
+                    .child(render_sidebar(self, cx))
+                    .child(
+                        resize_handle("left-sidebar-resize", Axis::Horizontal)
+                            .inside(HandleEdge::Trailing)
+                            .on_drag(DragSidebar::Left, |drag, _, _, cx| {
+                                cx.stop_propagation();
+                                cx.new(|_| *drag)
+                            })
+                            .on_click(cx.listener(|this, _, _, cx| {
+                                this.toggle_sidebar(cx);
+                            })),
+                    ),
             );
         }
-        main_split = main_split.child(resizable_panel().child(preview));
+
+        main_split = main_split.child(div().flex_1().min_w_0().h_full().child(preview));
+
         if self.config.show_right_inspector {
             main_split = main_split.child(
-                resizable_panel()
-                    .size(px(270.))
-                    .size_range(px(220.)..px(380.))
-                    .child(render_right_sidebar(self, cx)),
+                div()
+                    .w(self.right_sidebar_width)
+                    .h_full()
+                    .flex_shrink_0()
+                    .relative()
+                    .child(render_right_sidebar(self, cx))
+                    .child(
+                        resize_handle("right-sidebar-resize", Axis::Horizontal)
+                            .inside(HandleEdge::Leading)
+                            .on_drag(DragSidebar::Right, |drag, _, _, cx| {
+                                cx.stop_propagation();
+                                cx.new(|_| *drag)
+                            })
+                            .on_click(cx.listener(|this, _, _, cx| {
+                                this.toggle_inspector(cx);
+                            })),
+                    ),
             );
         }
+
+        let sb_dot_color = if let Some(p) = &self.printer {
+            if p.error_message.is_some() || p.loaded_tape().is_none() {
+                tokens.warning
+            } else {
+                tokens.success
+            }
+        } else {
+            tokens.muted
+        };
 
         let status_bar = StatusBar::new()
             .h(px(26.))
-            .px_3()
-            .bg(theme.title_bar)
+            .px(px(12.))
+            .bg(tokens.panel_bg)
             .border_t_1()
-            .border_color(theme.border)
+            .border_color(tokens.border)
             .left(
-                div()
-                    .text_xs()
-                    .text_color(theme.muted_foreground)
-                    .child(self.status_message.clone()),
+                h_flex()
+                    .gap(px(6.))
+                    .items_center()
+                    .child(div().size(px(6.)).rounded_full().bg(sb_dot_color))
+                    .child(
+                        div()
+                            .text_size(px(10.5))
+                            .text_color(tokens.muted)
+                            .child(self.status_message.clone()),
+                    ),
             )
             .child(
                 div()
-                    .text_xs()
-                    .font_family(theme.mono_font_family.clone())
-                    .text_color(theme.foreground)
+                    .text_size(px(10.5))
+                    .font_family(tokens.mono_font.clone())
+                    .text_color(tokens.text)
                     .child(format!(
                         "{:.1} × {} mm  ·  {} × {} px @ {} DPI",
                         self.rendered.length_mm,
@@ -1410,10 +1822,10 @@ impl Render for LabelAppView {
             )
             .right(
                 div()
-                    .text_xs()
-                    .font_family(theme.mono_font_family.clone())
-                    .text_color(theme.muted_foreground)
-                    .child("⌘⏎ Print · ⌘S Save · ⌘B Batch · ⌘R USB"),
+                    .text_size(px(10.))
+                    .font_family(tokens.mono_font.clone())
+                    .text_color(tokens.muted)
+                    .child("⌘P Print · ⌘S Save · ⌘B Batch · ⌘R USB"),
             );
 
         v_flex()
@@ -1505,7 +1917,7 @@ impl<V: 'static> ListenerFnExt<V> for Context<'_, V> {
 
 #[cfg(test)]
 mod tests {
-    use super::PendingPrint;
+    use super::{PendingPrint, TweakFolders};
     use labelapp_core::LabelDesign;
     use ptouch_core::CancellationToken;
 
@@ -1521,5 +1933,17 @@ mod tests {
         assert_ne!(design, submitted);
         assert_eq!(pending.design, submitted);
         assert_eq!(pending.printer_name, "PT-E720BT");
+    }
+
+    #[test]
+    fn tweak_folders_default_to_block_open_and_rest_collapsed() {
+        let folders = TweakFolders::default();
+        assert!(folders.block);
+        assert!(!folders.margins);
+        assert!(!folders.telemetry);
+        assert!(!folders.actions);
+        assert!(!folders.tape_stock);
+        assert!(!folders.print_job);
+        assert!(!folders.batch_mode);
     }
 }

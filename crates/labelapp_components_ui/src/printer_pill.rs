@@ -1,4 +1,4 @@
-use crate::zed_chrome::{ZedPanel, ZedPropertyRow, ZedSectionHeader};
+use crate::theme::AppTokens;
 use gpui_kit::assets::IconName;
 use gpui_kit::component::{
     ActiveTheme as _, Sizable as _,
@@ -7,22 +7,26 @@ use gpui_kit::component::{
     popover::Popover,
     v_flex,
 };
-
+use gpui_kit::prelude::FluentBuilder as _;
 use gpui_kit::*;
 use labelapp_core::{TapeSpec, tape_palette};
 use labelapp_printer::PrinterSnapshot;
 use ptouch_core::status::tape_color_name;
 use std::rc::Rc;
 
+type WidthHandler = Rc<dyn Fn(u8, &mut Window, &mut App) + 'static>;
+type PresetHandler = Rc<dyn Fn(TapeSpec, &mut Window, &mut App) + 'static>;
+type RefreshHandler = Rc<dyn Fn(&mut Window, &mut App) + 'static>;
+
 /// Titlebar pill displaying live PT-E720BT USB status or offline tape simulator,
-/// opening a popover with hardware details or TZe cassette simulator controls.
+/// opening a popover with hardware details and TZe cassette simulator controls.
 #[derive(IntoElement)]
 pub struct PrinterStatusPill {
     snapshot: Option<PrinterSnapshot>,
     active_tape: TapeSpec,
-    on_select_width: Rc<dyn Fn(u8, &mut Window, &mut App) + 'static>,
-    on_select_preset: Rc<dyn Fn(TapeSpec, &mut Window, &mut App) + 'static>,
-    on_refresh: Rc<dyn Fn(&mut Window, &mut App) + 'static>,
+    on_select_width: WidthHandler,
+    on_select_preset: PresetHandler,
+    on_refresh: RefreshHandler,
 }
 
 impl PrinterStatusPill {
@@ -43,25 +47,68 @@ impl PrinterStatusPill {
     }
 }
 
-fn hardware_value(value: impl Into<SharedString>) -> Div {
+fn rgb_from_bytes(rgb_arr: [u8; 3]) -> Rgba {
+    rgb(((rgb_arr[0] as u32) << 16) | ((rgb_arr[1] as u32) << 8) | (rgb_arr[2] as u32))
+}
+
+fn preset_short_code(label: &str) -> &'static str {
+    match label {
+        "White / Black" => "W/B",
+        "Yellow / Black" => "Y/B",
+        "Clear / Black" => "CLR",
+        "Black / White" => "B/W",
+        "Red / White" => "R/W",
+        "Blue / White" => "BL/W",
+        "Matte Silver / Black" => "MS/B",
+        "Fl. Orange / Black" => "FO/B",
+        _ => "TZe",
+    }
+}
+
+fn hardware_row(
+    key: &'static str,
+    value: impl Into<SharedString>,
+    val_color: Hsla,
+    tokens: &AppTokens,
+) -> Div {
     let value: SharedString = value.into();
-    div().min_w_0().text_xs().text_right().child(value)
+    h_flex()
+        .w_full()
+        .h(px(23.))
+        .px(px(10.))
+        .items_center()
+        .justify_between()
+        .gap_2()
+        .child(
+            div()
+                .text_size(px(10.5))
+                .text_color(tokens.muted)
+                .flex_shrink_0()
+                .child(key),
+        )
+        .child(
+            div()
+                .min_w_0()
+                .text_size(px(10.))
+                .font_family(tokens.mono_font.clone())
+                .text_color(val_color)
+                .truncate()
+                .child(value),
+        )
 }
 
 impl RenderOnce for PrinterStatusPill {
     fn render(self, _: &mut Window, cx: &mut App) -> impl IntoElement {
-        let theme = cx.theme();
+        let tokens = AppTokens::from_theme(cx.theme());
         let palette = tape_palette(self.active_tape);
-        let swatch_bg = rgb(((palette.tape_rgb[0] as u32) << 16)
-            | ((palette.tape_rgb[1] as u32) << 8)
-            | (palette.tape_rgb[2] as u32));
+        let swatch_bg = rgb_from_bytes(palette.tape_rgb);
 
         let (dot_color, pill_label) = if let Some(snap) = &self.snapshot {
             let loaded_tape = snap.loaded_tape();
             let dot = if snap.error_message.is_some() || loaded_tape.is_none() {
-                theme.warning
+                tokens.warning
             } else {
-                theme.success
+                tokens.success
             };
             let label = if let Some(tape) = loaded_tape {
                 format!(
@@ -73,12 +120,12 @@ impl RenderOnce for PrinterStatusPill {
             } else if snap.status.is_some() {
                 format!("{} · No Tape", snap.model_name)
             } else {
-                format!("{} · Status Unavailable", snap.model_name)
+                format!("{} · Unavailable", snap.model_name)
             };
             (dot, label)
         } else {
             (
-                theme.muted_foreground,
+                tokens.muted,
                 format!(
                     "Simulator · {}mm {}",
                     self.active_tape.width_mm,
@@ -98,173 +145,282 @@ impl RenderOnce for PrinterStatusPill {
                 Button::new("printer-pill-btn")
                     .secondary()
                     .small()
+                    .h(px(26.))
+                    .px(px(9.))
+                    .rounded(px(5.))
+                    .bg(tokens.pill_bg)
+                    .border_1()
+                    .border_color(tokens.border)
                     .child(
                         h_flex()
-                            .gap_2()
+                            .gap(px(7.))
                             .items_center()
                             .child(div().size(px(7.)).rounded_full().bg(dot_color))
                             .child(
                                 div()
-                                    .w(px(11.))
-                                    .h(px(11.))
+                                    .size(px(11.))
                                     .rounded(px(2.))
                                     .border_1()
-                                    .border_color(theme.border)
+                                    .border_color(tokens.border)
                                     .bg(swatch_bg),
                             )
                             .child(
                                 div()
-                                    .text_sm()
-                                    .font_family(theme.mono_font_family.clone())
-                                    .text_color(theme.foreground)
+                                    .text_size(px(10.5))
+                                    .font_family(tokens.mono_font.clone())
+                                    .text_color(tokens.text)
                                     .child(pill_label),
                             )
                             .child(
                                 div()
-                                    .text_color(theme.muted_foreground)
+                                    .text_size(px(10.))
+                                    .text_color(tokens.muted)
                                     .child(IconName::ChevronDown),
                             ),
                     ),
             )
             .content(move |_, _window, cx| {
-                let theme = cx.theme();
+                let tokens = AppTokens::from_theme(cx.theme());
                 let on_r = on_refresh.clone();
 
-                let hardware = ZedPanel::new().child(
-                    ZedSectionHeader::new("HARDWARE").trailing(
-                        Button::new("popover-refresh-usb")
-                            .ghost()
-                            .xsmall()
-                            .icon(IconName::RefreshCw)
-                            .label("Refresh")
-                            .on_click(move |_, window, cx| on_r(window, cx)),
-                    ),
-                );
-                let content = v_flex().w(px(300.)).gap_3();
+                let hw_header = h_flex()
+                    .w_full()
+                    .h(px(28.))
+                    .px(px(10.))
+                    .items_center()
+                    .justify_between()
+                    .bg(tokens.header_bg)
+                    .border_b_1()
+                    .border_color(tokens.border)
+                    .child(
+                        div()
+                            .text_size(px(10.))
+                            .font_weight(FontWeight::SEMIBOLD)
+                            .text_color(tokens.muted)
+                            .child("HARDWARE"),
+                    )
+                    .child(
+                        h_flex()
+                            .id("popover-refresh-usb")
+                            .gap(px(4.))
+                            .px(px(6.))
+                            .py(px(3.))
+                            .rounded(px(4.))
+                            .items_center()
+                            .cursor_pointer()
+                            .text_size(px(10.))
+                            .font_weight(FontWeight::MEDIUM)
+                            .text_color(tokens.text)
+                            .hover(|s| s.bg(tokens.control_bg))
+                            .on_click(move |_, window, cx| on_r(window, cx))
+                            .child(IconName::RefreshCw)
+                            .child("Refresh"),
+                    );
 
-                if let Some(s) = &snapshot {
-                    let mut details = v_flex()
-                        .text_color(theme.foreground)
-                        .child(ZedPropertyRow::new("Model", hardware_value(s.model_name.clone())))
-                        .child(ZedPropertyRow::new(
+                let hw_rows = if let Some(s) = &snapshot {
+                    let mut rows = v_flex()
+                        .py(px(2.))
+                        .child(hardware_row("Model", s.model_name.clone(), tokens.text, &tokens))
+                        .child(hardware_row(
                             "USB ID",
-                            hardware_value(format!("{:04x}:{:04x}", s.vid, s.pid)),
+                            format!("{:04x}:{:04x}", s.vid, s.pid),
+                            tokens.text,
+                            &tokens,
                         ))
-                        .child(ZedPropertyRow::new(
-                            "Print Head / DPI",
-                            hardware_value(format!("{} px · {} DPI", s.max_px, s.dpi)),
+                        .child(hardware_row(
+                            "Print Head",
+                            format!("{} px · {} DPI", s.max_px, s.dpi),
+                            tokens.text,
+                            &tokens,
                         ));
                     if let Some(tape) = s.loaded_tape() {
-                        details = details
-                            .child(ZedPropertyRow::new(
+                        rows = rows
+                            .child(hardware_row(
                                 "Cassette",
-                                hardware_value(format!("{} mm {}", tape.media_width, tape.tape_color_name())),
+                                format!(
+                                    "{} mm {} / {}",
+                                    tape.media_width,
+                                    tape.tape_color_name(),
+                                    tape.text_color_name()
+                                ),
+                                tokens.text,
+                                &tokens,
                             ))
-                            .child(ZedPropertyRow::new("Ink", hardware_value(tape.text_color_name())))
-                            .child(ZedPropertyRow::new("Media", hardware_value(tape.media_type_name())));
+                            .child(hardware_row(
+                                "Media",
+                                tape.media_type_name(),
+                                tokens.text,
+                                &tokens,
+                            ));
                     } else {
-                        details = details.child(ZedPropertyRow::new(
+                        rows = rows.child(hardware_row(
                             "Cassette",
-                            hardware_value(if s.status.is_some() { "No tape" } else { "Live status unavailable" }),
+                            if s.status.is_some() {
+                                "No tape loaded"
+                            } else {
+                                "Status unavailable"
+                            },
+                            tokens.warning,
+                            &tokens,
                         ));
                     }
                     let battery = s.status.as_ref().map_or_else(
                         || "Unavailable".to_string(),
-                        |status| format!("{} (raw)", status.battery_level),
+                        |status| format!("Level {}", status.battery_level),
                     );
-                    let warning = if let Some(message) = &s.error_message {
-                        hardware_value(message.clone()).text_color(theme.danger)
-                    } else if s.status.is_some() {
-                        hardware_value("None reported")
-                    } else {
-                        hardware_value("Unavailable")
-                    };
-                    return content.child(hardware.child(
-                        details
-                            .child(ZedPropertyRow::new("Battery", hardware_value(battery)))
-                            .child(ZedPropertyRow::new("Error / Warning", warning)),
-                    ));
-                }
+                    rows = rows.child(hardware_row("Battery", battery, tokens.text, &tokens));
+                    if let Some(msg) = &s.error_message {
+                        rows = rows.child(hardware_row(
+                            "Warning",
+                            msg.clone(),
+                            tokens.danger,
+                            &tokens,
+                        ));
+                    }
+                    rows
+                } else {
+                    v_flex()
+                        .py(px(2.))
+                        .child(hardware_row(
+                            "Status",
+                            "USB not connected",
+                            tokens.muted,
+                            &tokens,
+                        ))
+                        .child(hardware_row(
+                            "Mode",
+                            "Offline Tape Simulator",
+                            tokens.text,
+                            &tokens,
+                        ))
+                };
 
-                content
-                    .child(hardware.child(ZedPropertyRow::new(
-                        "Status",
-                        hardware_value("Unavailable · USB not connected").text_color(theme.muted_foreground),
-                    )))
-                    .child(
+                let hw_card = v_flex()
+                    .w_full()
+                    .rounded(px(5.))
+                    .bg(tokens.panel_bg)
+                    .border_1()
+                    .border_color(tokens.border)
+                    .overflow_hidden()
+                    .child(hw_header)
+                    .child(hw_rows);
+
+                let mut body = v_flex().w(px(292.)).gap(px(10.)).child(hw_card);
+
+                if snapshot.is_none() {
+                    let catalog = TapeSpec::preset_catalog();
+                    let primary_presets = &catalog[..catalog.len().min(6)];
+                    let extra_presets = &catalog[catalog.len().min(6)..];
+
+                    let render_swatch = |idx: usize, label: &'static str, spec: TapeSpec| {
+                        let selected = active_tape.tape_color == spec.tape_color
+                            && active_tape.text_color == spec.text_color;
+                        let pal = tape_palette(spec);
+                        let bg = rgb_from_bytes(pal.tape_rgb);
+                        let fg = rgb_from_bytes(pal.ink_rgb);
+                        let next_spec = TapeSpec {
+                            width_mm: active_tape.width_mm,
+                            tape_color: spec.tape_color,
+                            text_color: spec.text_color,
+                        };
+                        let on_p = on_select_preset.clone();
                         div()
-                            .text_xs()
-                            .text_color(theme.muted_foreground)
-                            .child("Power on the PT-E720BT, connect via USB, and press Refresh, or simulate a TZe cassette below:"),
-                    )
-                    .child(
-                        v_flex()
-                            .gap_1p5()
-                            .child(
-                                div()
-                                    .text_xs()
-                                    .font_weight(FontWeight::MEDIUM)
-                                    .text_color(theme.muted_foreground)
-                                    .child("Tape Width"),
-                            )
-                            .child(
-                                h_flex().gap_1().flex_wrap().children(
-                                    TapeSpec::supported_widths_mm().iter().copied().map(|w| {
-                                        let selected = active_tape.width_mm == w;
-                                        let on_w = on_select_width.clone();
-                                        let mut btn = Button::new(("tape-w", w as u64))
-                                            .xsmall()
-                                            .label(format!("{w}mm"))
-                                            .on_click(move |_, window, cx| on_w(w, window, cx));
-                                        if selected {
-                                            btn = btn.primary();
+                            .id(("tape-preset", idx))
+                            .flex_1()
+                            .h(px(44.))
+                            .rounded(px(4.))
+                            .bg(if pal.is_clear {
+                                Hsla::from(rgb(0x3a3a3e))
+                            } else {
+                                bg.into()
+                            })
+                            .border_2()
+                            .border_color(if selected {
+                                tokens.accent
+                            } else {
+                                tokens.border
+                            })
+                            .cursor_pointer()
+                            .flex()
+                            .items_center()
+                            .justify_center()
+                            .text_size(px(9.5))
+                            .font_family(tokens.mono_font.clone())
+                            .font_weight(FontWeight::BOLD)
+                            .text_color(if pal.is_clear {
+                                Hsla::from(rgb(0xffffff))
+                            } else {
+                                fg.into()
+                            })
+                            .hover(|s| s.opacity(0.9))
+                            .on_click(move |_, window, cx| on_p(next_spec, window, cx))
+                            .child(preset_short_code(label))
+                    };
+
+                    body = body
+                        .child(
+                            div()
+                                .text_size(px(10.))
+                                .font_weight(FontWeight::SEMIBOLD)
+                                .text_color(tokens.muted)
+                                .child("TZE CASSETTE SIMULATOR"),
+                        )
+                        .child(
+                            h_flex().w_full().gap(px(4.)).children(
+                                TapeSpec::supported_widths_mm().iter().copied().map(|w| {
+                                    let selected = active_tape.width_mm == w;
+                                    let on_w = on_select_width.clone();
+                                    div()
+                                        .id(("tape-w", w as u64))
+                                        .flex_1()
+                                        .h(px(22.))
+                                        .rounded(px(4.))
+                                        .cursor_pointer()
+                                        .flex()
+                                        .items_center()
+                                        .justify_center()
+                                        .text_size(px(10.))
+                                        .font_family(tokens.mono_font.clone())
+                                        .font_weight(if selected {
+                                            FontWeight::BOLD
                                         } else {
-                                            btn = btn.secondary();
-                                        }
-                                        btn
+                                            FontWeight::NORMAL
+                                        })
+                                        .when(selected, |this| {
+                                            this.bg(tokens.accent).text_color(tokens.accent_fg)
+                                        })
+                                        .when(!selected, |this| {
+                                            this.bg(tokens.control_bg)
+                                                .border_1()
+                                                .border_color(tokens.border)
+                                                .text_color(tokens.muted)
+                                                .hover(|s| s.text_color(tokens.text))
+                                        })
+                                        .on_click(move |_, window, cx| on_w(w, window, cx))
+                                        .child(format!("{w}mm"))
+                                }),
+                            ),
+                        )
+                        .child(
+                            h_flex().w_full().gap(px(5.)).children(
+                                primary_presets
+                                    .iter()
+                                    .enumerate()
+                                    .map(|(i, (lbl, spec))| render_swatch(i, lbl, *spec)),
+                            ),
+                        )
+                        .when(!extra_presets.is_empty(), |this| {
+                            this.child(
+                                h_flex().w_full().gap(px(5.)).children(
+                                    extra_presets.iter().enumerate().map(|(i, (lbl, spec))| {
+                                        render_swatch(primary_presets.len() + i, lbl, *spec)
                                     }),
                                 ),
-                            ),
-                    )
-                    .child(
-                        v_flex()
-                            .gap_1p5()
-                            .child(
-                                div()
-                                    .text_xs()
-                                    .font_weight(FontWeight::MEDIUM)
-                                    .text_color(theme.muted_foreground)
-                                    .child("TZe Cassette Color"),
                             )
-                            .child(
-                                h_flex().gap_1().flex_wrap().children(
-                                    TapeSpec::preset_catalog().iter().enumerate().map(
-                                        |(idx, (label, spec))| {
-                                            let selected = active_tape.tape_color == spec.tape_color
-                                                && active_tape.text_color == spec.text_color;
-                                            let next_spec = TapeSpec {
-                                                width_mm: active_tape.width_mm,
-                                                tape_color: spec.tape_color,
-                                                text_color: spec.text_color,
-                                            };
-                                            let on_p = on_select_preset.clone();
-                                            let mut btn = Button::new(("tape-preset", idx))
-                                                .xsmall()
-                                                .label(*label)
-                                                .on_click(move |_, window, cx| {
-                                                    on_p(next_spec, window, cx)
-                                                });
-                                            if selected {
-                                                btn = btn.primary();
-                                            } else {
-                                                btn = btn.outline();
-                                            }
-                                            btn
-                                        },
-                                    ),
-                                ),
-                            ),
-                    )
+                        });
+                }
+
+                body
             })
     }
 }

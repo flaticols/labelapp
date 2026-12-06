@@ -1,0 +1,23 @@
+<?xml version="1.0" encoding="utf-8"?>
+<skala xmlns="https://bjango.com/skala" xmlns:xsi="http://www.w3.org/2001/XMLSchema-instance" xsi:schemaLocation="https://bjango.com/skala/schema/skala.xsd">
+  <collection>
+    <header>
+      <version>1.0</version>
+    </header>
+    <documents>
+      <group>
+        <name>Screens</name>
+        <expanded>true</expanded>
+        <document location="LabelApp.skala"/>
+      </group>
+      <group>
+        <name>Components</name>
+        <expanded>true</expanded>
+        <document location="components/TweakPanel.skala"/>
+        <document location="components/LabelBlockRow.skala"/>
+        <document location="components/PrinterStatusPill.skala"/>
+        <document location="components/TapePreviewStage.skala"/>
+      </group>
+    </documents>
+  </collection>
+</skala>

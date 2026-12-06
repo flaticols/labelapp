@@ -1,0 +1,2206 @@
+<?xml version="1.0" encoding="utf-8"?>
+<skala xmlns="https://bjango.com/skala" xmlns:xsi="http://www.w3.org/2001/XMLSchema-instance" xsi:schemaLocation="https://bjango.com/skala/schema/skala.xsd">
+  <document>
+    <version>1.1.3</version>
+    <size>230 26</size>
+    <constantList>
+      <constant xsi:type="Data.ConstantColor">
+        <name>pillBg</name>
+        <color>
+          <components>0.11764705882352941 0.11764705882352941 0.11764705882352941 1</components>
+        </color>
+      </constant>
+      <constant xsi:type="Data.ConstantColor">
+        <name>popoverBg</name>
+        <color>
+          <components>0.10588235294117647 0.10588235294117647 0.10588235294117647 1</components>
+        </color>
+      </constant>
+      <constant xsi:type="Data.ConstantColor">
+        <name>panelBg</name>
+        <color>
+          <components>0.08235294117647059 0.08235294117647059 0.08235294117647059 1</components>
+        </color>
+      </constant>
+      <constant xsi:type="Data.ConstantColor">
+        <name>borderColor</name>
+        <color>
+          <components>0.2 0.2 0.2 1</components>
+        </color>
+      </constant>
+      <constant xsi:type="Data.ConstantColor">
+        <name>statusColor</name>
+        <color>
+          <components>0.4980392156862745 0.8117647058823529 0.5411764705882353 1</components>
+        </color>
+      </constant>
+      <constant xsi:type="Data.ConstantColor">
+        <name>tapeColor</name>
+        <color>
+          <components>0.9803921568627451 0.8 0.08235294117647059 1</components>
+        </color>
+      </constant>
+      <constant xsi:type="Data.ConstantColor">
+        <name>accentColor</name>
+        <color>
+          <components>0.8392156862745098 0.6274509803921569 0.7098039215686275 1</components>
+        </color>
+      </constant>
+      <constant xsi:type="Data.ConstantColor">
+        <name>accentFg</name>
+        <color>
+          <components>0.058823529411764705 0.058823529411764705 0.058823529411764705 1</components>
+        </color>
+      </constant>
+      <constant xsi:type="Data.ConstantColor">
+        <name>textColor</name>
+        <color>
+          <components>0.8784313725490196 0.8784313725490196 0.8784313725490196 1</components>
+        </color>
+      </constant>
+      <constant xsi:type="Data.ConstantColor">
+        <name>mutedColor</name>
+        <color>
+          <components>0.6274509803921569 0.6274509803921569 0.6274509803921569 1</components>
+        </color>
+      </constant>
+      <constant xsi:type="Data.ConstantString">
+        <name>pillLabel</name>
+        <string>PT-E720BT · 24mm Yellow</string>
+      </constant>
+    </constantList>
+    <materialList>
+      <material id="24B50BD0FAF1706">
+        <name>PillBg</name>
+        <layerList>
+          <layer id="4694D902A5535D88">
+            <name>Stroke</name>
+            <masking>
+              <type>Inset</type>
+              <thickness>1</thickness>
+            </masking>
+            <content xsi:type="Data.MaterialColorGenerator">
+              <color xsi:type="Data.ColorName">borderColor</color>
+              <noiseType>None</noiseType>
+            </content>
+          </layer>
+          <layer id="EA33B1B6FB224508">
+            <name>Fill</name>
+            <content xsi:type="Data.MaterialColorGenerator">
+              <color xsi:type="Data.ColorName">pillBg</color>
+              <noiseType>Uniform</noiseType>
+            </content>
+          </layer>
+        </layerList>
+      </material>
+      <material id="B3A05B583FE0B953">
+        <name>StatusDot</name>
+        <layerList>
+          <layer id="A0BF2135A9A9C6DE">
+            <name>Fill</name>
+            <content xsi:type="Data.MaterialColorGenerator">
+              <color xsi:type="Data.ColorName">statusColor</color>
+              <noiseType>Uniform</noiseType>
+            </content>
+          </layer>
+        </layerList>
+      </material>
+      <material id="7DB65B1C5B3E5D11">
+        <name>TapeSwatch</name>
+        <layerList>
+          <layer id="E2D9E9C27242A8A7">
+            <name>Stroke</name>
+            <masking>
+              <type>Inset</type>
+              <thickness>1</thickness>
+            </masking>
+            <content xsi:type="Data.MaterialColorGenerator">
+              <color xsi:type="Data.ColorName">borderColor</color>
+              <noiseType>None</noiseType>
+            </content>
+          </layer>
+          <layer id="A3470F5F78706118">
+            <name>Fill</name>
+            <content xsi:type="Data.MaterialColorGenerator">
+              <color xsi:type="Data.ColorName">tapeColor</color>
+              <noiseType>Uniform</noiseType>
+            </content>
+          </layer>
+        </layerList>
+      </material>
+      <material id="713BC93BB9A21929">
+        <name>PillLabel</name>
+        <layerList>
+          <layer id="67C7CDB234FFC86">
+            <name>Fill</name>
+            <content xsi:type="Data.MaterialColorGenerator">
+              <color xsi:type="Data.ColorName">textColor</color>
+              <noiseType>Uniform</noiseType>
+            </content>
+          </layer>
+        </layerList>
+      </material>
+      <material id="B8141F4E305A80C7">
+        <name>Chevron</name>
+        <layerList>
+          <layer id="A12BFDE7841723B4">
+            <name>Fill</name>
+            <content xsi:type="Data.MaterialColorGenerator">
+              <color xsi:type="Data.ColorName">mutedColor</color>
+              <noiseType>Uniform</noiseType>
+            </content>
+          </layer>
+        </layerList>
+      </material>
+      <material id="639DB3B51AEB1697">
+        <name>CardBg</name>
+        <layerList>
+          <layer id="2A182046CEC3C19B">
+            <name>Stroke</name>
+            <masking>
+              <type>Inset</type>
+              <thickness>1</thickness>
+            </masking>
+            <content xsi:type="Data.MaterialColorGenerator">
+              <color xsi:type="Data.ColorName">borderColor</color>
+              <noiseType>None</noiseType>
+            </content>
+          </layer>
+          <layer id="DD25BA1C1255460E">
+            <name>Fill</name>
+            <content xsi:type="Data.MaterialColorGenerator">
+              <color xsi:type="Data.ColorName">popoverBg</color>
+              <noiseType>Uniform</noiseType>
+            </content>
+          </layer>
+        </layerList>
+      </material>
+      <material id="6500072A83DE8CAC">
+        <name>HwPanel</name>
+        <layerList>
+          <layer id="316E34CF91BC734A">
+            <name>Stroke</name>
+            <masking>
+              <type>Inset</type>
+              <thickness>1</thickness>
+            </masking>
+            <content xsi:type="Data.MaterialColorGenerator">
+              <color xsi:type="Data.ColorName">borderColor</color>
+              <noiseType>None</noiseType>
+            </content>
+          </layer>
+          <layer id="F934E3044D25AF59">
+            <name>Fill</name>
+            <content xsi:type="Data.MaterialColorGenerator">
+              <color xsi:type="Data.ColorName">panelBg</color>
+              <noiseType>Uniform</noiseType>
+            </content>
+          </layer>
+        </layerList>
+      </material>
+      <material id="3E80068FF7A58B47">
+        <name>HwHdr</name>
+        <layerList>
+          <layer id="E25ADCAFB54A909F">
+            <name>Fill</name>
+            <content xsi:type="Data.MaterialColorGenerator">
+              <color xsi:type="Data.Color">
+                <components>0.11764705882352941 0.11764705882352941 0.11764705882352941 1</components>
+              </color>
+              <noiseType>Uniform</noiseType>
+            </content>
+          </layer>
+        </layerList>
+      </material>
+      <material id="31E3BB175F31EBF4">
+        <name>HwHdrLine</name>
+        <layerList>
+          <layer id="B1A97961187392B2">
+            <name>Fill</name>
+            <content xsi:type="Data.MaterialColorGenerator">
+              <color xsi:type="Data.ColorName">borderColor</color>
+              <noiseType>Uniform</noiseType>
+            </content>
+          </layer>
+        </layerList>
+      </material>
+      <material id="238D0D0531B4D57">
+        <name>HwTitle</name>
+        <layerList>
+          <layer id="BE016566D3D92604">
+            <name>Fill</name>
+            <content xsi:type="Data.MaterialColorGenerator">
+              <color xsi:type="Data.ColorName">mutedColor</color>
+              <noiseType>Uniform</noiseType>
+            </content>
+          </layer>
+        </layerList>
+      </material>
+      <material id="B2F8825847BB3162">
+        <name>HwRefresh</name>
+        <layerList>
+          <layer id="8F36437175AB5E7C">
+            <name>Fill</name>
+            <content xsi:type="Data.MaterialColorGenerator">
+              <color xsi:type="Data.ColorName">accentColor</color>
+              <noiseType>Uniform</noiseType>
+            </content>
+          </layer>
+        </layerList>
+      </material>
+      <material id="85D311B4E7A40B74">
+        <name>HwK_0</name>
+        <layerList>
+          <layer id="19D84E705C66D465">
+            <name>Fill</name>
+            <content xsi:type="Data.MaterialColorGenerator">
+              <color xsi:type="Data.ColorName">mutedColor</color>
+              <noiseType>Uniform</noiseType>
+            </content>
+          </layer>
+        </layerList>
+      </material>
+      <material id="53C848F547194FA9">
+        <name>HwV_0</name>
+        <layerList>
+          <layer id="5DA04634AB49F9A2">
+            <name>Fill</name>
+            <content xsi:type="Data.MaterialColorGenerator">
+              <color xsi:type="Data.ColorName">textColor</color>
+              <noiseType>Uniform</noiseType>
+            </content>
+          </layer>
+        </layerList>
+      </material>
+      <material id="EDA1EEC839ABD3D9">
+        <name>HwK_1</name>
+        <layerList>
+          <layer id="7A633099BE9F0989">
+            <name>Fill</name>
+            <content xsi:type="Data.MaterialColorGenerator">
+              <color xsi:type="Data.ColorName">mutedColor</color>
+              <noiseType>Uniform</noiseType>
+            </content>
+          </layer>
+        </layerList>
+      </material>
+      <material id="D681205DE88B3841">
+        <name>HwV_1</name>
+        <layerList>
+          <layer id="2278AB9076DA4F3">
+            <name>Fill</name>
+            <content xsi:type="Data.MaterialColorGenerator">
+              <color xsi:type="Data.ColorName">textColor</color>
+              <noiseType>Uniform</noiseType>
+            </content>
+          </layer>
+        </layerList>
+      </material>
+      <material id="843829DF5F8FFAAC">
+        <name>HwK_2</name>
+        <layerList>
+          <layer id="CCD5464C7BEC54D2">
+            <name>Fill</name>
+            <content xsi:type="Data.MaterialColorGenerator">
+              <color xsi:type="Data.ColorName">mutedColor</color>
+              <noiseType>Uniform</noiseType>
+            </content>
+          </layer>
+        </layerList>
+      </material>
+      <material id="A91F3DDF012EBAFA">
+        <name>HwV_2</name>
+        <layerList>
+          <layer id="F85BF27B97F74149">
+            <name>Fill</name>
+            <content xsi:type="Data.MaterialColorGenerator">
+              <color xsi:type="Data.ColorName">textColor</color>
+              <noiseType>Uniform</noiseType>
+            </content>
+          </layer>
+        </layerList>
+      </material>
+      <material id="DB3393FD4B3F5CD1">
+        <name>HwK_3</name>
+        <layerList>
+          <layer id="71E9FB5BDDEBA253">
+            <name>Fill</name>
+            <content xsi:type="Data.MaterialColorGenerator">
+              <color xsi:type="Data.ColorName">mutedColor</color>
+              <noiseType>Uniform</noiseType>
+            </content>
+          </layer>
+        </layerList>
+      </material>
+      <material id="63A7BA9AA87533BE">
+        <name>HwV_3</name>
+        <layerList>
+          <layer id="FFC6A74D5F28A490">
+            <name>Fill</name>
+            <content xsi:type="Data.MaterialColorGenerator">
+              <color xsi:type="Data.ColorName">textColor</color>
+              <noiseType>Uniform</noiseType>
+            </content>
+          </layer>
+        </layerList>
+      </material>
+      <material id="98EDD501068F4F29">
+        <name>HwK_4</name>
+        <layerList>
+          <layer id="856AA32FE32DB0D">
+            <name>Fill</name>
+            <content xsi:type="Data.MaterialColorGenerator">
+              <color xsi:type="Data.ColorName">mutedColor</color>
+              <noiseType>Uniform</noiseType>
+            </content>
+          </layer>
+        </layerList>
+      </material>
+      <material id="9461A7D7C07B7327">
+        <name>HwV_4</name>
+        <layerList>
+          <layer id="C397B18CB4385238">
+            <name>Fill</name>
+            <content xsi:type="Data.MaterialColorGenerator">
+              <color xsi:type="Data.ColorName">textColor</color>
+              <noiseType>Uniform</noiseType>
+            </content>
+          </layer>
+        </layerList>
+      </material>
+      <material id="CF9A5AAE925425F4">
+        <name>SimLabel</name>
+        <layerList>
+          <layer id="80E954410E34067E">
+            <name>Fill</name>
+            <content xsi:type="Data.MaterialColorGenerator">
+              <color xsi:type="Data.ColorName">mutedColor</color>
+              <noiseType>Uniform</noiseType>
+            </content>
+          </layer>
+        </layerList>
+      </material>
+      <material id="69FF3D104A3F53D8">
+        <name>WBtn_0</name>
+        <layerList>
+          <layer id="4F2910FF9987B40B">
+            <name>Stroke</name>
+            <masking>
+              <type>Inset</type>
+              <thickness>1</thickness>
+            </masking>
+            <content xsi:type="Data.MaterialColorGenerator">
+              <color xsi:type="Data.ColorName">borderColor</color>
+              <noiseType>None</noiseType>
+            </content>
+          </layer>
+          <layer id="8812F3780440FE7B">
+            <name>Fill</name>
+            <content xsi:type="Data.MaterialColorGenerator">
+              <color xsi:type="Data.Color">
+                <components>0.13333333333333333 0.13333333333333333 0.13333333333333333 1</components>
+              </color>
+              <noiseType>Uniform</noiseType>
+            </content>
+          </layer>
+        </layerList>
+      </material>
+      <material id="852F3A02AAC29D2C">
+        <name>WTxt_0</name>
+        <layerList>
+          <layer id="9E56DE5464E6523D">
+            <name>Fill</name>
+            <content xsi:type="Data.MaterialColorGenerator">
+              <color xsi:type="Data.ColorName">textColor</color>
+              <noiseType>Uniform</noiseType>
+            </content>
+          </layer>
+        </layerList>
+      </material>
+      <material id="4B78C39CBF33544C">
+        <name>WBtn_1</name>
+        <layerList>
+          <layer id="E896699637075041">
+            <name>Stroke</name>
+            <masking>
+              <type>Inset</type>
+              <thickness>1</thickness>
+            </masking>
+            <content xsi:type="Data.MaterialColorGenerator">
+              <color xsi:type="Data.ColorName">borderColor</color>
+              <noiseType>None</noiseType>
+            </content>
+          </layer>
+          <layer id="1266C7A2C9549933">
+            <name>Fill</name>
+            <content xsi:type="Data.MaterialColorGenerator">
+              <color xsi:type="Data.Color">
+                <components>0.13333333333333333 0.13333333333333333 0.13333333333333333 1</components>
+              </color>
+              <noiseType>Uniform</noiseType>
+            </content>
+          </layer>
+        </layerList>
+      </material>
+      <material id="203550A706099ED5">
+        <name>WTxt_1</name>
+        <layerList>
+          <layer id="637DAD31912018EC">
+            <name>Fill</name>
+            <content xsi:type="Data.MaterialColorGenerator">
+              <color xsi:type="Data.ColorName">textColor</color>
+              <noiseType>Uniform</noiseType>
+            </content>
+          </layer>
+        </layerList>
+      </material>
+      <material id="624A3B6ED61C30D7">
+        <name>WBtn_2</name>
+        <layerList>
+          <layer id="92E12F855CA6975D">
+            <name>Stroke</name>
+            <masking>
+              <type>Inset</type>
+              <thickness>1</thickness>
+            </masking>
+            <content xsi:type="Data.MaterialColorGenerator">
+              <color xsi:type="Data.ColorName">borderColor</color>
+              <noiseType>None</noiseType>
+            </content>
+          </layer>
+          <layer id="C22E2102710B2A3C">
+            <name>Fill</name>
+            <content xsi:type="Data.MaterialColorGenerator">
+              <color xsi:type="Data.Color">
+                <components>0.13333333333333333 0.13333333333333333 0.13333333333333333 1</components>
+              </color>
+              <noiseType>Uniform</noiseType>
+            </content>
+          </layer>
+        </layerList>
+      </material>
+      <material id="495C7BD264D99CA2">
+        <name>WTxt_2</name>
+        <layerList>
+          <layer id="8831646631F3F8FE">
+            <name>Fill</name>
+            <content xsi:type="Data.MaterialColorGenerator">
+              <color xsi:type="Data.ColorName">textColor</color>
+              <noiseType>Uniform</noiseType>
+            </content>
+          </layer>
+        </layerList>
+      </material>
+      <material id="2B1B5960E1905ED8">
+        <name>WBtn_3</name>
+        <layerList>
+          <layer id="4336EBFD268D94F1">
+            <name>Stroke</name>
+            <masking>
+              <type>Inset</type>
+              <thickness>1</thickness>
+            </masking>
+            <content xsi:type="Data.MaterialColorGenerator">
+              <color xsi:type="Data.ColorName">borderColor</color>
+              <noiseType>None</noiseType>
+            </content>
+          </layer>
+          <layer id="A4C4A7399F2F74F7">
+            <name>Fill</name>
+            <content xsi:type="Data.MaterialColorGenerator">
+              <color xsi:type="Data.Color">
+                <components>0.13333333333333333 0.13333333333333333 0.13333333333333333 1</components>
+              </color>
+              <noiseType>Uniform</noiseType>
+            </content>
+          </layer>
+        </layerList>
+      </material>
+      <material id="6432E54D0695B431">
+        <name>WTxt_3</name>
+        <layerList>
+          <layer id="38784397BE6B1114">
+            <name>Fill</name>
+            <content xsi:type="Data.MaterialColorGenerator">
+              <color xsi:type="Data.ColorName">textColor</color>
+              <noiseType>Uniform</noiseType>
+            </content>
+          </layer>
+        </layerList>
+      </material>
+      <material id="1FF48F81757B2BDD">
+        <name>WBtn_4</name>
+        <layerList>
+          <layer id="9170E620F88F7FEA">
+            <name>Fill</name>
+            <content xsi:type="Data.MaterialColorGenerator">
+              <color xsi:type="Data.ColorName">accentColor</color>
+              <noiseType>Uniform</noiseType>
+            </content>
+          </layer>
+        </layerList>
+      </material>
+      <material id="E26CF5FE20941B1C">
+        <name>WTxt_4</name>
+        <layerList>
+          <layer id="9386B582BAE46D9">
+            <name>Fill</name>
+            <content xsi:type="Data.MaterialColorGenerator">
+              <color xsi:type="Data.ColorName">accentFg</color>
+              <noiseType>Uniform</noiseType>
+            </content>
+          </layer>
+        </layerList>
+      </material>
+      <material id="9B1E902E9841F6DB">
+        <name>Sw_0</name>
+        <layerList>
+          <layer id="D162CCBFEC69D6E0">
+            <name>Stroke</name>
+            <masking>
+              <type>Inset</type>
+              <thickness>1</thickness>
+            </masking>
+            <content xsi:type="Data.MaterialColorGenerator">
+              <color xsi:type="Data.ColorName">borderColor</color>
+              <noiseType>None</noiseType>
+            </content>
+          </layer>
+          <layer id="B2D612103183CFED">
+            <name>Fill</name>
+            <content xsi:type="Data.MaterialColorGenerator">
+              <color xsi:type="Data.Color">
+                <components>1 1 1 1</components>
+              </color>
+              <noiseType>Uniform</noiseType>
+            </content>
+          </layer>
+        </layerList>
+      </material>
+      <material id="FB525A54D717337C">
+        <name>SwTxt_0</name>
+        <layerList>
+          <layer id="FA3374DB2280EFA6">
+            <name>Fill</name>
+            <content xsi:type="Data.MaterialColorGenerator">
+              <color xsi:type="Data.Color">
+                <components>0.06666666666666667 0.06666666666666667 0.06666666666666667 1</components>
+              </color>
+              <noiseType>Uniform</noiseType>
+            </content>
+          </layer>
+        </layerList>
+      </material>
+      <material id="CD9F48AA426339CE">
+        <name>Sw_1</name>
+        <layerList>
+          <layer id="52C9FC13368E43DB">
+            <name>Stroke</name>
+            <masking>
+              <type>Inset</type>
+              <thickness>2</thickness>
+            </masking>
+            <content xsi:type="Data.MaterialColorGenerator">
+              <color xsi:type="Data.ColorName">accentColor</color>
+              <noiseType>None</noiseType>
+            </content>
+          </layer>
+          <layer id="F52EE39398DD5450">
+            <name>Fill</name>
+            <content xsi:type="Data.MaterialColorGenerator">
+              <color xsi:type="Data.Color">
+                <components>0.9803921568627451 0.8 0.08235294117647059 1</components>
+              </color>
+              <noiseType>Uniform</noiseType>
+            </content>
+          </layer>
+        </layerList>
+      </material>
+      <material id="D87374C726C16E59">
+        <name>SwTxt_1</name>
+        <layerList>
+          <layer id="A002A9C5FCC4C469">
+            <name>Fill</name>
+            <content xsi:type="Data.MaterialColorGenerator">
+              <color xsi:type="Data.Color">
+                <components>0.06666666666666667 0.06666666666666667 0.06666666666666667 1</components>
+              </color>
+              <noiseType>Uniform</noiseType>
+            </content>
+          </layer>
+        </layerList>
+      </material>
+      <material id="A4BD6987C891EEE5">
+        <name>Sw_2</name>
+        <layerList>
+          <layer id="B823BEE1C5FD2B72">
+            <name>Stroke</name>
+            <masking>
+              <type>Inset</type>
+              <thickness>1</thickness>
+            </masking>
+            <content xsi:type="Data.MaterialColorGenerator">
+              <color xsi:type="Data.ColorName">borderColor</color>
+              <noiseType>None</noiseType>
+            </content>
+          </layer>
+          <layer id="30742785730510C9">
+            <name>Fill</name>
+            <content xsi:type="Data.MaterialColorGenerator">
+              <color xsi:type="Data.Color">
+                <components>0.22745098039215686 0.22745098039215686 0.24313725490196078 1</components>
+              </color>
+              <noiseType>Uniform</noiseType>
+            </content>
+          </layer>
+        </layerList>
+      </material>
+      <material id="F7CEE794AD90C16C">
+        <name>SwTxt_2</name>
+        <layerList>
+          <layer id="C1201D6876B69739">
+            <name>Fill</name>
+            <content xsi:type="Data.MaterialColorGenerator">
+              <color xsi:type="Data.Color">
+                <components>1 1 1 1</components>
+              </color>
+              <noiseType>Uniform</noiseType>
+            </content>
+          </layer>
+        </layerList>
+      </material>
+      <material id="8571125FD21A3B7A">
+        <name>Sw_3</name>
+        <layerList>
+          <layer id="87A777070DE21CD9">
+            <name>Stroke</name>
+            <masking>
+              <type>Inset</type>
+              <thickness>1</thickness>
+            </masking>
+            <content xsi:type="Data.MaterialColorGenerator">
+              <color xsi:type="Data.ColorName">borderColor</color>
+              <noiseType>None</noiseType>
+            </content>
+          </layer>
+          <layer id="8088F61915979514">
+            <name>Fill</name>
+            <content xsi:type="Data.MaterialColorGenerator">
+              <color xsi:type="Data.Color">
+                <components>0.09411764705882353 0.09411764705882353 0.10588235294117647 1</components>
+              </color>
+              <noiseType>Uniform</noiseType>
+            </content>
+          </layer>
+        </layerList>
+      </material>
+      <material id="8A14A777657B99B9">
+        <name>SwTxt_3</name>
+        <layerList>
+          <layer id="2F241F346AE5541F">
+            <name>Fill</name>
+            <content xsi:type="Data.MaterialColorGenerator">
+              <color xsi:type="Data.Color">
+                <components>1 1 1 1</components>
+              </color>
+              <noiseType>Uniform</noiseType>
+            </content>
+          </layer>
+        </layerList>
+      </material>
+      <material id="FA0B67E25E2E6431">
+        <name>Sw_4</name>
+        <layerList>
+          <layer id="98688A212B169131">
+            <name>Stroke</name>
+            <masking>
+              <type>Inset</type>
+              <thickness>1</thickness>
+            </masking>
+            <content xsi:type="Data.MaterialColorGenerator">
+              <color xsi:type="Data.ColorName">borderColor</color>
+              <noiseType>None</noiseType>
+            </content>
+          </layer>
+          <layer id="7A9F1F5272BEDCFD">
+            <name>Fill</name>
+            <content xsi:type="Data.MaterialColorGenerator">
+              <color xsi:type="Data.Color">
+                <components>0.8627450980392157 0.14901960784313725 0.14901960784313725 1</components>
+              </color>
+              <noiseType>Uniform</noiseType>
+            </content>
+          </layer>
+        </layerList>
+      </material>
+      <material id="952084A81976EC51">
+        <name>SwTxt_4</name>
+        <layerList>
+          <layer id="9F9B095C09943D5D">
+            <name>Fill</name>
+            <content xsi:type="Data.MaterialColorGenerator">
+              <color xsi:type="Data.Color">
+                <components>1 1 1 1</components>
+              </color>
+              <noiseType>Uniform</noiseType>
+            </content>
+          </layer>
+        </layerList>
+      </material>
+      <material id="C92FC7727B42C3E8">
+        <name>Sw_5</name>
+        <layerList>
+          <layer id="C3FA0FB7631580AD">
+            <name>Stroke</name>
+            <masking>
+              <type>Inset</type>
+              <thickness>1</thickness>
+            </masking>
+            <content xsi:type="Data.MaterialColorGenerator">
+              <color xsi:type="Data.ColorName">borderColor</color>
+              <noiseType>None</noiseType>
+            </content>
+          </layer>
+          <layer id="A787CDCCEEB37557">
+            <name>Fill</name>
+            <content xsi:type="Data.MaterialColorGenerator">
+              <color xsi:type="Data.Color">
+                <components>0.1450980392156863 0.38823529411764707 0.9215686274509803 1</components>
+              </color>
+              <noiseType>Uniform</noiseType>
+            </content>
+          </layer>
+        </layerList>
+      </material>
+      <material id="7CD3C7CCD67614D">
+        <name>SwTxt_5</name>
+        <layerList>
+          <layer id="A2D8A47E576D8560">
+            <name>Fill</name>
+            <content xsi:type="Data.MaterialColorGenerator">
+              <color xsi:type="Data.Color">
+                <components>1 1 1 1</components>
+              </color>
+              <noiseType>Uniform</noiseType>
+            </content>
+          </layer>
+        </layerList>
+      </material>
+    </materialList>
+    <buildGroupList>
+      <group id="1B5E836754F473F2">
+        <name>PNG ../exports/</name>
+        <taskList>
+          <task>
+            <name>PNG</name>
+            <path>../exports/</path>
+            <exportOptions xsi:type="Data.BuildExportImage">
+              <outputList>
+                <output>
+                  <scale>1</scale>
+                </output>
+                <output>
+                  <scale>2</scale>
+                  <suffix>@2x</suffix>
+                </output>
+              </outputList>
+            </exportOptions>
+            <formatOptions xsi:type="Data.BuildFormatPNG">
+              <ditherFilter>BlueNoise</ditherFilter>
+              <compression>Default</compression>
+            </formatOptions>
+          </task>
+        </taskList>
+      </group>
+    </buildGroupList>
+    <pageList>
+      <page id="1BCB40CB239F8530">
+        <name>PrinterPill</name>
+        <building>
+          <buildGroupKey>1B5E836754F473F2</buildGroupKey>
+        </building>
+        <layerList>
+          <layer id="D8E43ACD532CA7B7">
+            <name>PrinterPill</name>
+            <content xsi:type="Data.PageGroup"/>
+            <layerList>
+              <layer id="EF3A629F115998C1">
+                <name>Chevron</name>
+                <content xsi:type="Data.PageVectorGroup">
+                  <materialKey>B8141F4E305A80C7</materialKey>
+                </content>
+                <layerList>
+                  <layer id="AB6DBE84A14AE9C3">
+                    <name>Chevron</name>
+                    <transform>
+                      <scale>
+                        <x>12</x>
+                        <y>26</y>
+                        <z>1</z>
+                      </scale>
+                      <translate>
+                        <x>212</x>
+                      </translate>
+                    </transform>
+                    <content xsi:type="Data.PageTextShape">
+                      <verticalAlignment>Middle</verticalAlignment>
+                      <mediaType>text/rtf</mediaType>
+                      <text><![CDATA[{\rtf1\ansi\ansicpg1252\cocoartf2908
+\cocoatextscaling0\cocoaplatform0{\fonttbl\f0\fnil\fcharset0 SFProText-Semibold;}
+{\colortbl;\red255\green255\blue255;\red0\green0\blue0;}
+{\*\expandedcolortbl;;\csgray\c0;}
+\pard\tx560\tx1120\tx1680\tx2240\tx2800\tx3360\tx3920\tx4480\tx5040\tx5600\tx6160\tx6720\pardirnatural\qc\partightenfactor0
+
+\f0\b\fs20 \cf2 \uc0\u9662 }]]></text>
+                    </content>
+                  </layer>
+                </layerList>
+              </layer>
+              <layer id="B239E16BCC8128BF">
+                <name>PillLabel</name>
+                <content xsi:type="Data.PageVectorGroup">
+                  <materialKey>713BC93BB9A21929</materialKey>
+                </content>
+                <layerList>
+                  <layer id="EBEC7FB97549A07E">
+                    <name>PillLabel</name>
+                    <transform>
+                      <scale>
+                        <x>172</x>
+                        <y>26</y>
+                        <z>1</z>
+                      </scale>
+                      <translate>
+                        <x>39</x>
+                      </translate>
+                    </transform>
+                    <content xsi:type="Data.PageTextShape">
+                      <verticalAlignment>Middle</verticalAlignment>
+                      <mediaType>text/rtf</mediaType>
+                      <text><![CDATA[{\rtf1\ansi\ansicpg1252\cocoartf2908
+\cocoatextscaling0\cocoaplatform0{\fonttbl\f0\fnil\fcharset0 Menlo-Regular;}
+{\colortbl;\red255\green255\blue255;\red0\green0\blue0;}
+{\*\expandedcolortbl;;\csgray\c0;}
+\pard\tx560\tx1120\tx1680\tx2240\tx2800\tx3360\tx3920\tx4480\tx5040\tx5600\tx6160\tx6720\pardirnatural\partightenfactor0
+
+\f0\fs21 \cf2 \{pillLabel\}}]]></text>
+                    </content>
+                  </layer>
+                </layerList>
+              </layer>
+              <layer id="E6C9CFD2EEF4D2FC">
+                <name>TapeSwatch</name>
+                <content xsi:type="Data.PageVectorGroup">
+                  <materialKey>7DB65B1C5B3E5D11</materialKey>
+                </content>
+                <layerList>
+                  <layer id="209A4C164028B89B">
+                    <name>TapeSwatch</name>
+                    <transform>
+                      <scale>
+                        <x>11</x>
+                        <y>11</y>
+                        <z>1</z>
+                      </scale>
+                      <translate>
+                        <x>22</x>
+                        <y>7.5</y>
+                      </translate>
+                    </transform>
+                    <content xsi:type="Data.PageRectangleShape">
+                      <topLeftRadius>2</topLeftRadius>
+                      <topRightRadius>2</topRightRadius>
+                      <bottomLeftRadius>2</bottomLeftRadius>
+                      <bottomRightRadius>2</bottomRightRadius>
+                    </content>
+                  </layer>
+                </layerList>
+              </layer>
+              <layer id="C1E847014661CAF7">
+                <name>StatusDot</name>
+                <content xsi:type="Data.PageVectorGroup">
+                  <materialKey>B3A05B583FE0B953</materialKey>
+                </content>
+                <layerList>
+                  <layer id="8F3C5F08D024A082">
+                    <name>StatusDot</name>
+                    <transform>
+                      <scale>
+                        <x>7</x>
+                        <y>7</y>
+                        <z>1</z>
+                      </scale>
+                      <translate>
+                        <x>9</x>
+                        <y>9.5</y>
+                      </translate>
+                    </transform>
+                    <content xsi:type="Data.PageRectangleShape">
+                      <topLeftRadius>3.5</topLeftRadius>
+                      <topRightRadius>3.5</topRightRadius>
+                      <bottomLeftRadius>3.5</bottomLeftRadius>
+                      <bottomRightRadius>3.5</bottomRightRadius>
+                    </content>
+                  </layer>
+                </layerList>
+              </layer>
+              <layer id="973ADB5808F4D377">
+                <name>PillBg</name>
+                <content xsi:type="Data.PageVectorGroup">
+                  <materialKey>24B50BD0FAF1706</materialKey>
+                </content>
+                <layerList>
+                  <layer id="CCF81D8757F1DD15">
+                    <name>PillBg</name>
+                    <transform>
+                      <scale>
+                        <x>230</x>
+                        <y>26</y>
+                        <z>1</z>
+                      </scale>
+                    </transform>
+                    <content xsi:type="Data.PageRectangleShape">
+                      <topLeftRadius>5</topLeftRadius>
+                      <topRightRadius>5</topRightRadius>
+                      <bottomLeftRadius>5</bottomLeftRadius>
+                      <bottomRightRadius>5</bottomRightRadius>
+                      <cornerExponent>4</cornerExponent>
+                    </content>
+                  </layer>
+                </layerList>
+              </layer>
+            </layerList>
+          </layer>
+        </layerList>
+      </page>
+      <page id="EF209666AB015140">
+        <name>HardwarePopover</name>
+        <layerList>
+          <layer id="53E11BB8FDB6453B">
+            <name>PopoverCard</name>
+            <content xsi:type="Data.PageGroup"/>
+            <layerList>
+              <layer id="482B89E7CCBB5F3E">
+                <name>SwTxt_5</name>
+                <content xsi:type="Data.PageVectorGroup">
+                  <materialKey>7CD3C7CCD67614D</materialKey>
+                </content>
+                <layerList>
+                  <layer id="809B8694ADF9646B">
+                    <name>SwTxt_5</name>
+                    <transform>
+                      <scale>
+                        <x>42</x>
+                        <y>24</y>
+                        <z>1</z>
+                      </scale>
+                      <translate>
+                        <x>252</x>
+                        <y>244</y>
+                      </translate>
+                    </transform>
+                    <content xsi:type="Data.PageTextShape">
+                      <verticalAlignment>Middle</verticalAlignment>
+                      <mediaType>text/rtf</mediaType>
+                      <text><![CDATA[{\rtf1\ansi\ansicpg1252\cocoartf2908
+\cocoatextscaling0\cocoaplatform0{\fonttbl\f0\fnil\fcharset0 Menlo-Bold;}
+{\colortbl;\red255\green255\blue255;\red255\green255\blue255;}
+{\*\expandedcolortbl;;\cssrgb\c100000\c100000\c100000;}
+\pard\tx560\tx1120\tx1680\tx2240\tx2800\tx3360\tx3920\tx4480\tx5040\tx5600\tx6160\tx6720\pardirnatural\qc\partightenfactor0
+
+\f0\b\fs19 \cf2 BL/W}]]></text>
+                    </content>
+                  </layer>
+                </layerList>
+              </layer>
+              <layer id="C9A539B7501CD69B">
+                <name>Sw_5</name>
+                <content xsi:type="Data.PageVectorGroup">
+                  <materialKey>C92FC7727B42C3E8</materialKey>
+                </content>
+                <layerList>
+                  <layer id="8227DE273B5051C2">
+                    <name>Sw_5</name>
+                    <transform>
+                      <scale>
+                        <x>42</x>
+                        <y>48</y>
+                        <z>1</z>
+                      </scale>
+                      <translate>
+                        <x>252</x>
+                        <y>232</y>
+                      </translate>
+                    </transform>
+                    <content xsi:type="Data.PageRectangleShape">
+                      <topLeftRadius>4</topLeftRadius>
+                      <topRightRadius>4</topRightRadius>
+                      <bottomLeftRadius>4</bottomLeftRadius>
+                      <bottomRightRadius>4</bottomRightRadius>
+                      <cornerExponent>3</cornerExponent>
+                    </content>
+                  </layer>
+                </layerList>
+              </layer>
+              <layer id="1C12EF7B7A295668">
+                <name>SwTxt_4</name>
+                <content xsi:type="Data.PageVectorGroup">
+                  <materialKey>952084A81976EC51</materialKey>
+                </content>
+                <layerList>
+                  <layer id="C360521998AF711">
+                    <name>SwTxt_4</name>
+                    <transform>
+                      <scale>
+                        <x>42</x>
+                        <y>24</y>
+                        <z>1</z>
+                      </scale>
+                      <translate>
+                        <x>204</x>
+                        <y>244</y>
+                      </translate>
+                    </transform>
+                    <content xsi:type="Data.PageTextShape">
+                      <verticalAlignment>Middle</verticalAlignment>
+                      <mediaType>text/rtf</mediaType>
+                      <text><![CDATA[{\rtf1\ansi\ansicpg1252\cocoartf2908
+\cocoatextscaling0\cocoaplatform0{\fonttbl\f0\fnil\fcharset0 Menlo-Bold;}
+{\colortbl;\red255\green255\blue255;\red255\green255\blue255;}
+{\*\expandedcolortbl;;\cssrgb\c100000\c100000\c100000;}
+\pard\tx560\tx1120\tx1680\tx2240\tx2800\tx3360\tx3920\tx4480\tx5040\tx5600\tx6160\tx6720\pardirnatural\qc\partightenfactor0
+
+\f0\b\fs19 \cf2 R/W}]]></text>
+                    </content>
+                  </layer>
+                </layerList>
+              </layer>
+              <layer id="C802747A6F1F688C">
+                <name>Sw_4</name>
+                <content xsi:type="Data.PageVectorGroup">
+                  <materialKey>FA0B67E25E2E6431</materialKey>
+                </content>
+                <layerList>
+                  <layer id="A4D368CCECBFB891">
+                    <name>Sw_4</name>
+                    <transform>
+                      <scale>
+                        <x>42</x>
+                        <y>48</y>
+                        <z>1</z>
+                      </scale>
+                      <translate>
+                        <x>204</x>
+                        <y>232</y>
+                      </translate>
+                    </transform>
+                    <content xsi:type="Data.PageRectangleShape">
+                      <topLeftRadius>4</topLeftRadius>
+                      <topRightRadius>4</topRightRadius>
+                      <bottomLeftRadius>4</bottomLeftRadius>
+                      <bottomRightRadius>4</bottomRightRadius>
+                      <cornerExponent>3</cornerExponent>
+                    </content>
+                  </layer>
+                </layerList>
+              </layer>
+              <layer id="4270A70679C46F1B">
+                <name>SwTxt_3</name>
+                <content xsi:type="Data.PageVectorGroup">
+                  <materialKey>8A14A777657B99B9</materialKey>
+                </content>
+                <layerList>
+                  <layer id="919AAECA4E025952">
+                    <name>SwTxt_3</name>
+                    <transform>
+                      <scale>
+                        <x>42</x>
+                        <y>24</y>
+                        <z>1</z>
+                      </scale>
+                      <translate>
+                        <x>156</x>
+                        <y>244</y>
+                      </translate>
+                    </transform>
+                    <content xsi:type="Data.PageTextShape">
+                      <verticalAlignment>Middle</verticalAlignment>
+                      <mediaType>text/rtf</mediaType>
+                      <text><![CDATA[{\rtf1\ansi\ansicpg1252\cocoartf2908
+\cocoatextscaling0\cocoaplatform0{\fonttbl\f0\fnil\fcharset0 Menlo-Bold;}
+{\colortbl;\red255\green255\blue255;\red255\green255\blue255;}
+{\*\expandedcolortbl;;\cssrgb\c100000\c100000\c100000;}
+\pard\tx560\tx1120\tx1680\tx2240\tx2800\tx3360\tx3920\tx4480\tx5040\tx5600\tx6160\tx6720\pardirnatural\qc\partightenfactor0
+
+\f0\b\fs19 \cf2 B/W}]]></text>
+                    </content>
+                  </layer>
+                </layerList>
+              </layer>
+              <layer id="2537A54AFAB3EBE4">
+                <name>Sw_3</name>
+                <content xsi:type="Data.PageVectorGroup">
+                  <materialKey>8571125FD21A3B7A</materialKey>
+                </content>
+                <layerList>
+                  <layer id="141F9B5FAC38EDDF">
+                    <name>Sw_3</name>
+                    <transform>
+                      <scale>
+                        <x>42</x>
+                        <y>48</y>
+                        <z>1</z>
+                      </scale>
+                      <translate>
+                        <x>156</x>
+                        <y>232</y>
+                      </translate>
+                    </transform>
+                    <content xsi:type="Data.PageRectangleShape">
+                      <topLeftRadius>4</topLeftRadius>
+                      <topRightRadius>4</topRightRadius>
+                      <bottomLeftRadius>4</bottomLeftRadius>
+                      <bottomRightRadius>4</bottomRightRadius>
+                      <cornerExponent>3</cornerExponent>
+                    </content>
+                  </layer>
+                </layerList>
+              </layer>
+              <layer id="5AE562F49C074758">
+                <name>SwTxt_2</name>
+                <content xsi:type="Data.PageVectorGroup">
+                  <materialKey>F7CEE794AD90C16C</materialKey>
+                </content>
+                <layerList>
+                  <layer id="6FEC19631DC1DA8F">
+                    <name>SwTxt_2</name>
+                    <transform>
+                      <scale>
+                        <x>42</x>
+                        <y>24</y>
+                        <z>1</z>
+                      </scale>
+                      <translate>
+                        <x>108</x>
+                        <y>244</y>
+                      </translate>
+                    </transform>
+                    <content xsi:type="Data.PageTextShape">
+                      <verticalAlignment>Middle</verticalAlignment>
+                      <mediaType>text/rtf</mediaType>
+                      <text><![CDATA[{\rtf1\ansi\ansicpg1252\cocoartf2908
+\cocoatextscaling0\cocoaplatform0{\fonttbl\f0\fnil\fcharset0 Menlo-Bold;}
+{\colortbl;\red255\green255\blue255;\red255\green255\blue255;}
+{\*\expandedcolortbl;;\cssrgb\c100000\c100000\c100000;}
+\pard\tx560\tx1120\tx1680\tx2240\tx2800\tx3360\tx3920\tx4480\tx5040\tx5600\tx6160\tx6720\pardirnatural\qc\partightenfactor0
+
+\f0\b\fs19 \cf2 CLR}]]></text>
+                    </content>
+                  </layer>
+                </layerList>
+              </layer>
+              <layer id="6C184D82C8AB6E48">
+                <name>Sw_2</name>
+                <content xsi:type="Data.PageVectorGroup">
+                  <materialKey>A4BD6987C891EEE5</materialKey>
+                </content>
+                <layerList>
+                  <layer id="19DE8341431562B3">
+                    <name>Sw_2</name>
+                    <transform>
+                      <scale>
+                        <x>42</x>
+                        <y>48</y>
+                        <z>1</z>
+                      </scale>
+                      <translate>
+                        <x>108</x>
+                        <y>232</y>
+                      </translate>
+                    </transform>
+                    <content xsi:type="Data.PageRectangleShape">
+                      <topLeftRadius>4</topLeftRadius>
+                      <topRightRadius>4</topRightRadius>
+                      <bottomLeftRadius>4</bottomLeftRadius>
+                      <bottomRightRadius>4</bottomRightRadius>
+                      <cornerExponent>3</cornerExponent>
+                    </content>
+                  </layer>
+                </layerList>
+              </layer>
+              <layer id="A6AB50583C9FB8B0">
+                <name>SwTxt_1</name>
+                <content xsi:type="Data.PageVectorGroup">
+                  <materialKey>D87374C726C16E59</materialKey>
+                </content>
+                <layerList>
+                  <layer id="99A05DFBFE97ED0B">
+                    <name>SwTxt_1</name>
+                    <transform>
+                      <scale>
+                        <x>42</x>
+                        <y>24</y>
+                        <z>1</z>
+                      </scale>
+                      <translate>
+                        <x>60</x>
+                        <y>244</y>
+                      </translate>
+                    </transform>
+                    <content xsi:type="Data.PageTextShape">
+                      <verticalAlignment>Middle</verticalAlignment>
+                      <mediaType>text/rtf</mediaType>
+                      <text><![CDATA[{\rtf1\ansi\ansicpg1252\cocoartf2908
+\cocoatextscaling0\cocoaplatform0{\fonttbl\f0\fnil\fcharset0 Menlo-Bold;}
+{\colortbl;\red255\green255\blue255;\red14\green14\blue14;}
+{\*\expandedcolortbl;;\cssrgb\c6667\c6667\c6667;}
+\pard\tx560\tx1120\tx1680\tx2240\tx2800\tx3360\tx3920\tx4480\tx5040\tx5600\tx6160\tx6720\pardirnatural\qc\partightenfactor0
+
+\f0\b\fs19 \cf2 Y/B}]]></text>
+                    </content>
+                  </layer>
+                </layerList>
+              </layer>
+              <layer id="F10D4AF1F4CA9381">
+                <name>Sw_1</name>
+                <content xsi:type="Data.PageVectorGroup">
+                  <materialKey>CD9F48AA426339CE</materialKey>
+                </content>
+                <layerList>
+                  <layer id="68DDE0D77CF6FC6E">
+                    <name>Sw_1</name>
+                    <transform>
+                      <scale>
+                        <x>42</x>
+                        <y>48</y>
+                        <z>1</z>
+                      </scale>
+                      <translate>
+                        <x>60</x>
+                        <y>232</y>
+                      </translate>
+                    </transform>
+                    <content xsi:type="Data.PageRectangleShape">
+                      <topLeftRadius>4</topLeftRadius>
+                      <topRightRadius>4</topRightRadius>
+                      <bottomLeftRadius>4</bottomLeftRadius>
+                      <bottomRightRadius>4</bottomRightRadius>
+                      <cornerExponent>3</cornerExponent>
+                    </content>
+                  </layer>
+                </layerList>
+              </layer>
+              <layer id="F4D228B2BCBA4FE9">
+                <name>SwTxt_0</name>
+                <content xsi:type="Data.PageVectorGroup">
+                  <materialKey>FB525A54D717337C</materialKey>
+                </content>
+                <layerList>
+                  <layer id="FDC48F0365BB596F">
+                    <name>SwTxt_0</name>
+                    <transform>
+                      <scale>
+                        <x>42</x>
+                        <y>24</y>
+                        <z>1</z>
+                      </scale>
+                      <translate>
+                        <x>12</x>
+                        <y>244</y>
+                      </translate>
+                    </transform>
+                    <content xsi:type="Data.PageTextShape">
+                      <verticalAlignment>Middle</verticalAlignment>
+                      <mediaType>text/rtf</mediaType>
+                      <text><![CDATA[{\rtf1\ansi\ansicpg1252\cocoartf2908
+\cocoatextscaling0\cocoaplatform0{\fonttbl\f0\fnil\fcharset0 Menlo-Bold;}
+{\colortbl;\red255\green255\blue255;\red14\green14\blue14;}
+{\*\expandedcolortbl;;\cssrgb\c6667\c6667\c6667;}
+\pard\tx560\tx1120\tx1680\tx2240\tx2800\tx3360\tx3920\tx4480\tx5040\tx5600\tx6160\tx6720\pardirnatural\qc\partightenfactor0
+
+\f0\b\fs19 \cf2 W/B}]]></text>
+                    </content>
+                  </layer>
+                </layerList>
+              </layer>
+              <layer id="C22F83C8E403A963">
+                <name>Sw_0</name>
+                <content xsi:type="Data.PageVectorGroup">
+                  <materialKey>9B1E902E9841F6DB</materialKey>
+                </content>
+                <layerList>
+                  <layer id="901AA20F2778B700">
+                    <name>Sw_0</name>
+                    <transform>
+                      <scale>
+                        <x>42</x>
+                        <y>48</y>
+                        <z>1</z>
+                      </scale>
+                      <translate>
+                        <x>12</x>
+                        <y>232</y>
+                      </translate>
+                    </transform>
+                    <content xsi:type="Data.PageRectangleShape">
+                      <topLeftRadius>4</topLeftRadius>
+                      <topRightRadius>4</topRightRadius>
+                      <bottomLeftRadius>4</bottomLeftRadius>
+                      <bottomRightRadius>4</bottomRightRadius>
+                      <cornerExponent>3</cornerExponent>
+                    </content>
+                  </layer>
+                </layerList>
+              </layer>
+              <layer id="C07A80CA77221">
+                <name>WTxt_4</name>
+                <content xsi:type="Data.PageVectorGroup">
+                  <materialKey>E26CF5FE20941B1C</materialKey>
+                </content>
+                <layerList>
+                  <layer id="72383453EE6C7D5C">
+                    <name>WTxt_4</name>
+                    <transform>
+                      <scale>
+                        <x>52</x>
+                        <y>22</y>
+                        <z>1</z>
+                      </scale>
+                      <translate>
+                        <x>244</x>
+                        <y>198</y>
+                      </translate>
+                    </transform>
+                    <content xsi:type="Data.PageTextShape">
+                      <verticalAlignment>Middle</verticalAlignment>
+                      <mediaType>text/rtf</mediaType>
+                      <text><![CDATA[{\rtf1\ansi\ansicpg1252\cocoartf2908
+\cocoatextscaling0\cocoaplatform0{\fonttbl\f0\fnil\fcharset0 Menlo-Bold;}
+{\colortbl;\red255\green255\blue255;\red0\green0\blue0;}
+{\*\expandedcolortbl;;\csgray\c0;}
+\pard\tx560\tx1120\tx1680\tx2240\tx2800\tx3360\tx3920\tx4480\tx5040\tx5600\tx6160\tx6720\pardirnatural\qc\partightenfactor0
+
+\f0\b\fs20 \cf2 24mm}]]></text>
+                    </content>
+                  </layer>
+                </layerList>
+              </layer>
+              <layer id="24203090F11992D6">
+                <name>WBtn_4</name>
+                <content xsi:type="Data.PageVectorGroup">
+                  <materialKey>1FF48F81757B2BDD</materialKey>
+                </content>
+                <layerList>
+                  <layer id="BD7ED5DAF572DB3E">
+                    <name>WBtn_4</name>
+                    <transform>
+                      <scale>
+                        <x>52</x>
+                        <y>22</y>
+                        <z>1</z>
+                      </scale>
+                      <translate>
+                        <x>244</x>
+                        <y>198</y>
+                      </translate>
+                    </transform>
+                    <content xsi:type="Data.PageRectangleShape">
+                      <topLeftRadius>4</topLeftRadius>
+                      <topRightRadius>4</topRightRadius>
+                      <bottomLeftRadius>4</bottomLeftRadius>
+                      <bottomRightRadius>4</bottomRightRadius>
+                      <cornerExponent>3</cornerExponent>
+                    </content>
+                  </layer>
+                </layerList>
+              </layer>
+              <layer id="8F9DFCF284093A1B">
+                <name>WTxt_3</name>
+                <content xsi:type="Data.PageVectorGroup">
+                  <materialKey>6432E54D0695B431</materialKey>
+                </content>
+                <layerList>
+                  <layer id="72D01D62CCF52999">
+                    <name>WTxt_3</name>
+                    <transform>
+                      <scale>
+                        <x>52</x>
+                        <y>22</y>
+                        <z>1</z>
+                      </scale>
+                      <translate>
+                        <x>186</x>
+                        <y>198</y>
+                      </translate>
+                    </transform>
+                    <content xsi:type="Data.PageTextShape">
+                      <verticalAlignment>Middle</verticalAlignment>
+                      <mediaType>text/rtf</mediaType>
+                      <text><![CDATA[{\rtf1\ansi\ansicpg1252\cocoartf2908
+\cocoatextscaling0\cocoaplatform0{\fonttbl\f0\fnil\fcharset0 Menlo-Regular;}
+{\colortbl;\red255\green255\blue255;\red0\green0\blue0;}
+{\*\expandedcolortbl;;\csgray\c0;}
+\pard\tx560\tx1120\tx1680\tx2240\tx2800\tx3360\tx3920\tx4480\tx5040\tx5600\tx6160\tx6720\pardirnatural\qc\partightenfactor0
+
+\f0\fs20 \cf2 18mm}]]></text>
+                    </content>
+                  </layer>
+                </layerList>
+              </layer>
+              <layer id="7A7C08C5AD417E3E">
+                <name>WBtn_3</name>
+                <content xsi:type="Data.PageVectorGroup">
+                  <materialKey>2B1B5960E1905ED8</materialKey>
+                </content>
+                <layerList>
+                  <layer id="8CFB638578A64FD0">
+                    <name>WBtn_3</name>
+                    <transform>
+                      <scale>
+                        <x>52</x>
+                        <y>22</y>
+                        <z>1</z>
+                      </scale>
+                      <translate>
+                        <x>186</x>
+                        <y>198</y>
+                      </translate>
+                    </transform>
+                    <content xsi:type="Data.PageRectangleShape">
+                      <topLeftRadius>4</topLeftRadius>
+                      <topRightRadius>4</topRightRadius>
+                      <bottomLeftRadius>4</bottomLeftRadius>
+                      <bottomRightRadius>4</bottomRightRadius>
+                      <cornerExponent>3</cornerExponent>
+                    </content>
+                  </layer>
+                </layerList>
+              </layer>
+              <layer id="C8562424D8C1DB09">
+                <name>WTxt_2</name>
+                <content xsi:type="Data.PageVectorGroup">
+                  <materialKey>495C7BD264D99CA2</materialKey>
+                </content>
+                <layerList>
+                  <layer id="D43251B6CADD399A">
+                    <name>WTxt_2</name>
+                    <transform>
+                      <scale>
+                        <x>52</x>
+                        <y>22</y>
+                        <z>1</z>
+                      </scale>
+                      <translate>
+                        <x>128</x>
+                        <y>198</y>
+                      </translate>
+                    </transform>
+                    <content xsi:type="Data.PageTextShape">
+                      <verticalAlignment>Middle</verticalAlignment>
+                      <mediaType>text/rtf</mediaType>
+                      <text><![CDATA[{\rtf1\ansi\ansicpg1252\cocoartf2908
+\cocoatextscaling0\cocoaplatform0{\fonttbl\f0\fnil\fcharset0 Menlo-Regular;}
+{\colortbl;\red255\green255\blue255;\red0\green0\blue0;}
+{\*\expandedcolortbl;;\csgray\c0;}
+\pard\tx560\tx1120\tx1680\tx2240\tx2800\tx3360\tx3920\tx4480\tx5040\tx5600\tx6160\tx6720\pardirnatural\qc\partightenfactor0
+
+\f0\fs20 \cf2 12mm}]]></text>
+                    </content>
+                  </layer>
+                </layerList>
+              </layer>
+              <layer id="FC98040609A8595D">
+                <name>WBtn_2</name>
+                <content xsi:type="Data.PageVectorGroup">
+                  <materialKey>624A3B6ED61C30D7</materialKey>
+                </content>
+                <layerList>
+                  <layer id="796EABC97D81581A">
+                    <name>WBtn_2</name>
+                    <transform>
+                      <scale>
+                        <x>52</x>
+                        <y>22</y>
+                        <z>1</z>
+                      </scale>
+                      <translate>
+                        <x>128</x>
+                        <y>198</y>
+                      </translate>
+                    </transform>
+                    <content xsi:type="Data.PageRectangleShape">
+                      <topLeftRadius>4</topLeftRadius>
+                      <topRightRadius>4</topRightRadius>
+                      <bottomLeftRadius>4</bottomLeftRadius>
+                      <bottomRightRadius>4</bottomRightRadius>
+                      <cornerExponent>3</cornerExponent>
+                    </content>
+                  </layer>
+                </layerList>
+              </layer>
+              <layer id="5744DF84AEA63C29">
+                <name>WTxt_1</name>
+                <content xsi:type="Data.PageVectorGroup">
+                  <materialKey>203550A706099ED5</materialKey>
+                </content>
+                <layerList>
+                  <layer id="66A621F13BCB173B">
+                    <name>WTxt_1</name>
+                    <transform>
+                      <scale>
+                        <x>52</x>
+                        <y>22</y>
+                        <z>1</z>
+                      </scale>
+                      <translate>
+                        <x>70</x>
+                        <y>198</y>
+                      </translate>
+                    </transform>
+                    <content xsi:type="Data.PageTextShape">
+                      <verticalAlignment>Middle</verticalAlignment>
+                      <mediaType>text/rtf</mediaType>
+                      <text><![CDATA[{\rtf1\ansi\ansicpg1252\cocoartf2908
+\cocoatextscaling0\cocoaplatform0{\fonttbl\f0\fnil\fcharset0 Menlo-Regular;}
+{\colortbl;\red255\green255\blue255;\red0\green0\blue0;}
+{\*\expandedcolortbl;;\csgray\c0;}
+\pard\tx560\tx1120\tx1680\tx2240\tx2800\tx3360\tx3920\tx4480\tx5040\tx5600\tx6160\tx6720\pardirnatural\qc\partightenfactor0
+
+\f0\fs20 \cf2 9mm}]]></text>
+                    </content>
+                  </layer>
+                </layerList>
+              </layer>
+              <layer id="133DFC5E853DA087">
+                <name>WBtn_1</name>
+                <content xsi:type="Data.PageVectorGroup">
+                  <materialKey>4B78C39CBF33544C</materialKey>
+                </content>
+                <layerList>
+                  <layer id="547E69BAE7362FEA">
+                    <name>WBtn_1</name>
+                    <transform>
+                      <scale>
+                        <x>52</x>
+                        <y>22</y>
+                        <z>1</z>
+                      </scale>
+                      <translate>
+                        <x>70</x>
+                        <y>198</y>
+                      </translate>
+                    </transform>
+                    <content xsi:type="Data.PageRectangleShape">
+                      <topLeftRadius>4</topLeftRadius>
+                      <topRightRadius>4</topRightRadius>
+                      <bottomLeftRadius>4</bottomLeftRadius>
+                      <bottomRightRadius>4</bottomRightRadius>
+                      <cornerExponent>3</cornerExponent>
+                    </content>
+                  </layer>
+                </layerList>
+              </layer>
+              <layer id="5A9D765B1A18DE4F">
+                <name>WTxt_0</name>
+                <content xsi:type="Data.PageVectorGroup">
+                  <materialKey>852F3A02AAC29D2C</materialKey>
+                </content>
+                <layerList>
+                  <layer id="3AF447D3E19C4091">
+                    <name>WTxt_0</name>
+                    <transform>
+                      <scale>
+                        <x>52</x>
+                        <y>22</y>
+                        <z>1</z>
+                      </scale>
+                      <translate>
+                        <x>12</x>
+                        <y>198</y>
+                      </translate>
+                    </transform>
+                    <content xsi:type="Data.PageTextShape">
+                      <verticalAlignment>Middle</verticalAlignment>
+                      <mediaType>text/rtf</mediaType>
+                      <text><![CDATA[{\rtf1\ansi\ansicpg1252\cocoartf2908
+\cocoatextscaling0\cocoaplatform0{\fonttbl\f0\fnil\fcharset0 Menlo-Regular;}
+{\colortbl;\red255\green255\blue255;\red0\green0\blue0;}
+{\*\expandedcolortbl;;\csgray\c0;}
+\pard\tx560\tx1120\tx1680\tx2240\tx2800\tx3360\tx3920\tx4480\tx5040\tx5600\tx6160\tx6720\pardirnatural\qc\partightenfactor0
+
+\f0\fs20 \cf2 6mm}]]></text>
+                    </content>
+                  </layer>
+                </layerList>
+              </layer>
+              <layer id="16513B14868F124C">
+                <name>WBtn_0</name>
+                <content xsi:type="Data.PageVectorGroup">
+                  <materialKey>69FF3D104A3F53D8</materialKey>
+                </content>
+                <layerList>
+                  <layer id="49BEB4D7F6B54360">
+                    <name>WBtn_0</name>
+                    <transform>
+                      <scale>
+                        <x>52</x>
+                        <y>22</y>
+                        <z>1</z>
+                      </scale>
+                      <translate>
+                        <x>12</x>
+                        <y>198</y>
+                      </translate>
+                    </transform>
+                    <content xsi:type="Data.PageRectangleShape">
+                      <topLeftRadius>4</topLeftRadius>
+                      <topRightRadius>4</topRightRadius>
+                      <bottomLeftRadius>4</bottomLeftRadius>
+                      <bottomRightRadius>4</bottomRightRadius>
+                      <cornerExponent>3</cornerExponent>
+                    </content>
+                  </layer>
+                </layerList>
+              </layer>
+              <layer id="48AFD405060A5106">
+                <name>SimLabel</name>
+                <content xsi:type="Data.PageVectorGroup">
+                  <materialKey>CF9A5AAE925425F4</materialKey>
+                </content>
+                <layerList>
+                  <layer id="2D8B14C3CA3FED19">
+                    <name>SimLabel</name>
+                    <transform>
+                      <scale>
+                        <x>200</x>
+                        <y>18</y>
+                        <z>1</z>
+                      </scale>
+                      <translate>
+                        <x>12</x>
+                        <y>174</y>
+                      </translate>
+                    </transform>
+                    <content xsi:type="Data.PageTextShape">
+                      <verticalAlignment>Middle</verticalAlignment>
+                      <mediaType>text/rtf</mediaType>
+                      <text><![CDATA[{\rtf1\ansi\ansicpg1252\cocoartf2908
+\cocoatextscaling0\cocoaplatform0{\fonttbl\f0\fnil\fcharset0 SFProText-Semibold;}
+{\colortbl;\red255\green255\blue255;\red0\green0\blue0;}
+{\*\expandedcolortbl;;\csgray\c0;}
+\pard\tx560\tx1120\tx1680\tx2240\tx2800\tx3360\tx3920\tx4480\tx5040\tx5600\tx6160\tx6720\pardirnatural\partightenfactor0
+
+\f0\b\fs20 \cf2 TZE CASSETTE SIMULATOR}]]></text>
+                    </content>
+                  </layer>
+                </layerList>
+              </layer>
+              <layer id="8870DAE058C8D220">
+                <name>HwV_4</name>
+                <content xsi:type="Data.PageVectorGroup">
+                  <materialKey>9461A7D7C07B7327</materialKey>
+                </content>
+                <layerList>
+                  <layer id="1731B00F38F8AB56">
+                    <name>HwV_4</name>
+                    <transform>
+                      <scale>
+                        <x>168</x>
+                        <y>20</y>
+                        <z>1</z>
+                      </scale>
+                      <translate>
+                        <x>120</x>
+                        <y>138</y>
+                      </translate>
+                    </transform>
+                    <content xsi:type="Data.PageTextShape">
+                      <verticalAlignment>Middle</verticalAlignment>
+                      <mediaType>text/rtf</mediaType>
+                      <text><![CDATA[{\rtf1\ansi\ansicpg1252\cocoartf2908
+\cocoatextscaling0\cocoaplatform0{\fonttbl\f0\fnil\fcharset0 Menlo-Regular;}
+{\colortbl;\red255\green255\blue255;\red0\green0\blue0;}
+{\*\expandedcolortbl;;\csgray\c0;}
+\pard\tx560\tx1120\tx1680\tx2240\tx2800\tx3360\tx3920\tx4480\tx5040\tx5600\tx6160\tx6720\pardirnatural\qr\partightenfactor0
+
+\f0\fs20 \cf2 AC Adapter}]]></text>
+                    </content>
+                  </layer>
+                </layerList>
+              </layer>
+              <layer id="1FC738BAAEBACC4">
+                <name>HwK_4</name>
+                <content xsi:type="Data.PageVectorGroup">
+                  <materialKey>98EDD501068F4F29</materialKey>
+                </content>
+                <layerList>
+                  <layer id="18400B7FD92ACAE4">
+                    <name>HwK_4</name>
+                    <transform>
+                      <scale>
+                        <x>100</x>
+                        <y>20</y>
+                        <z>1</z>
+                      </scale>
+                      <translate>
+                        <x>22</x>
+                        <y>138</y>
+                      </translate>
+                    </transform>
+                    <content xsi:type="Data.PageTextShape">
+                      <verticalAlignment>Middle</verticalAlignment>
+                      <mediaType>text/rtf</mediaType>
+                      <text><![CDATA[{\rtf1\ansi\ansicpg1252\cocoartf2908
+\cocoatextscaling0\cocoaplatform0{\fonttbl\f0\fnil\fcharset0 SFProText-Regular;}
+{\colortbl;\red255\green255\blue255;\red0\green0\blue0;}
+{\*\expandedcolortbl;;\csgray\c0;}
+\pard\tx560\tx1120\tx1680\tx2240\tx2800\tx3360\tx3920\tx4480\tx5040\tx5600\tx6160\tx6720\pardirnatural\partightenfactor0
+
+\f0\fs21 \cf2 Battery}]]></text>
+                    </content>
+                  </layer>
+                </layerList>
+              </layer>
+              <layer id="50DC4515C9475B86">
+                <name>HwV_3</name>
+                <content xsi:type="Data.PageVectorGroup">
+                  <materialKey>63A7BA9AA87533BE</materialKey>
+                </content>
+                <layerList>
+                  <layer id="D0F0027BA4B53E09">
+                    <name>HwV_3</name>
+                    <transform>
+                      <scale>
+                        <x>168</x>
+                        <y>20</y>
+                        <z>1</z>
+                      </scale>
+                      <translate>
+                        <x>120</x>
+                        <y>115</y>
+                      </translate>
+                    </transform>
+                    <content xsi:type="Data.PageTextShape">
+                      <verticalAlignment>Middle</verticalAlignment>
+                      <mediaType>text/rtf</mediaType>
+                      <text><![CDATA[{\rtf1\ansi\ansicpg1252\cocoartf2908
+\cocoatextscaling0\cocoaplatform0{\fonttbl\f0\fnil\fcharset0 Menlo-Regular;}
+{\colortbl;\red255\green255\blue255;\red0\green0\blue0;}
+{\*\expandedcolortbl;;\csgray\c0;}
+\pard\tx560\tx1120\tx1680\tx2240\tx2800\tx3360\tx3920\tx4480\tx5040\tx5600\tx6160\tx6720\pardirnatural\qr\partightenfactor0
+
+\f0\fs20 \cf2 24 mm Yellow / Black}]]></text>
+                    </content>
+                  </layer>
+                </layerList>
+              </layer>
+              <layer id="6016F33DB59AA236">
+                <name>HwK_3</name>
+                <content xsi:type="Data.PageVectorGroup">
+                  <materialKey>DB3393FD4B3F5CD1</materialKey>
+                </content>
+                <layerList>
+                  <layer id="56A78A0E412CEC61">
+                    <name>HwK_3</name>
+                    <transform>
+                      <scale>
+                        <x>100</x>
+                        <y>20</y>
+                        <z>1</z>
+                      </scale>
+                      <translate>
+                        <x>22</x>
+                        <y>115</y>
+                      </translate>
+                    </transform>
+                    <content xsi:type="Data.PageTextShape">
+                      <verticalAlignment>Middle</verticalAlignment>
+                      <mediaType>text/rtf</mediaType>
+                      <text><![CDATA[{\rtf1\ansi\ansicpg1252\cocoartf2908
+\cocoatextscaling0\cocoaplatform0{\fonttbl\f0\fnil\fcharset0 SFProText-Regular;}
+{\colortbl;\red255\green255\blue255;\red0\green0\blue0;}
+{\*\expandedcolortbl;;\csgray\c0;}
+\pard\tx560\tx1120\tx1680\tx2240\tx2800\tx3360\tx3920\tx4480\tx5040\tx5600\tx6160\tx6720\pardirnatural\partightenfactor0
+
+\f0\fs21 \cf2 Cassette}]]></text>
+                    </content>
+                  </layer>
+                </layerList>
+              </layer>
+              <layer id="3EE02B7327E918A5">
+                <name>HwV_2</name>
+                <content xsi:type="Data.PageVectorGroup">
+                  <materialKey>A91F3DDF012EBAFA</materialKey>
+                </content>
+                <layerList>
+                  <layer id="59AE97EB6A4E4C">
+                    <name>HwV_2</name>
+                    <transform>
+                      <scale>
+                        <x>168</x>
+                        <y>20</y>
+                        <z>1</z>
+                      </scale>
+                      <translate>
+                        <x>120</x>
+                        <y>92</y>
+                      </translate>
+                    </transform>
+                    <content xsi:type="Data.PageTextShape">
+                      <verticalAlignment>Middle</verticalAlignment>
+                      <mediaType>text/rtf</mediaType>
+                      <text><![CDATA[{\rtf1\ansi\ansicpg1252\cocoartf2908
+\cocoatextscaling0\cocoaplatform0{\fonttbl\f0\fnil\fcharset0 Menlo-Regular;}
+{\colortbl;\red255\green255\blue255;\red0\green0\blue0;}
+{\*\expandedcolortbl;;\csgray\c0;}
+\pard\tx560\tx1120\tx1680\tx2240\tx2800\tx3360\tx3920\tx4480\tx5040\tx5600\tx6160\tx6720\pardirnatural\qr\partightenfactor0
+
+\f0\fs20 \cf2 128 px \'b7 180 DPI}]]></text>
+                    </content>
+                  </layer>
+                </layerList>
+              </layer>
+              <layer id="92752F85ABE36E23">
+                <name>HwK_2</name>
+                <content xsi:type="Data.PageVectorGroup">
+                  <materialKey>843829DF5F8FFAAC</materialKey>
+                </content>
+                <layerList>
+                  <layer id="2443C9D09D24249F">
+                    <name>HwK_2</name>
+                    <transform>
+                      <scale>
+                        <x>100</x>
+                        <y>20</y>
+                        <z>1</z>
+                      </scale>
+                      <translate>
+                        <x>22</x>
+                        <y>92</y>
+                      </translate>
+                    </transform>
+                    <content xsi:type="Data.PageTextShape">
+                      <verticalAlignment>Middle</verticalAlignment>
+                      <mediaType>text/rtf</mediaType>
+                      <text><![CDATA[{\rtf1\ansi\ansicpg1252\cocoartf2908
+\cocoatextscaling0\cocoaplatform0{\fonttbl\f0\fnil\fcharset0 SFProText-Regular;}
+{\colortbl;\red255\green255\blue255;\red0\green0\blue0;}
+{\*\expandedcolortbl;;\csgray\c0;}
+\pard\tx560\tx1120\tx1680\tx2240\tx2800\tx3360\tx3920\tx4480\tx5040\tx5600\tx6160\tx6720\pardirnatural\partightenfactor0
+
+\f0\fs21 \cf2 Print Head}]]></text>
+                    </content>
+                  </layer>
+                </layerList>
+              </layer>
+              <layer id="33EDA0DCEC9F786E">
+                <name>HwV_1</name>
+                <content xsi:type="Data.PageVectorGroup">
+                  <materialKey>D681205DE88B3841</materialKey>
+                </content>
+                <layerList>
+                  <layer id="6F10360649B4E080">
+                    <name>HwV_1</name>
+                    <transform>
+                      <scale>
+                        <x>168</x>
+                        <y>20</y>
+                        <z>1</z>
+                      </scale>
+                      <translate>
+                        <x>120</x>
+                        <y>69</y>
+                      </translate>
+                    </transform>
+                    <content xsi:type="Data.PageTextShape">
+                      <verticalAlignment>Middle</verticalAlignment>
+                      <mediaType>text/rtf</mediaType>
+                      <text><![CDATA[{\rtf1\ansi\ansicpg1252\cocoartf2908
+\cocoatextscaling0\cocoaplatform0{\fonttbl\f0\fnil\fcharset0 Menlo-Regular;}
+{\colortbl;\red255\green255\blue255;\red0\green0\blue0;}
+{\*\expandedcolortbl;;\csgray\c0;}
+\pard\tx560\tx1120\tx1680\tx2240\tx2800\tx3360\tx3920\tx4480\tx5040\tx5600\tx6160\tx6720\pardirnatural\qr\partightenfactor0
+
+\f0\fs20 \cf2 04f9:208a}]]></text>
+                    </content>
+                  </layer>
+                </layerList>
+              </layer>
+              <layer id="810D574975DC9CB8">
+                <name>HwK_1</name>
+                <content xsi:type="Data.PageVectorGroup">
+                  <materialKey>EDA1EEC839ABD3D9</materialKey>
+                </content>
+                <layerList>
+                  <layer id="25CFFD7C2C2398B3">
+                    <name>HwK_1</name>
+                    <transform>
+                      <scale>
+                        <x>100</x>
+                        <y>20</y>
+                        <z>1</z>
+                      </scale>
+                      <translate>
+                        <x>22</x>
+                        <y>69</y>
+                      </translate>
+                    </transform>
+                    <content xsi:type="Data.PageTextShape">
+                      <verticalAlignment>Middle</verticalAlignment>
+                      <mediaType>text/rtf</mediaType>
+                      <text><![CDATA[{\rtf1\ansi\ansicpg1252\cocoartf2908
+\cocoatextscaling0\cocoaplatform0{\fonttbl\f0\fnil\fcharset0 SFProText-Regular;}
+{\colortbl;\red255\green255\blue255;\red0\green0\blue0;}
+{\*\expandedcolortbl;;\csgray\c0;}
+\pard\tx560\tx1120\tx1680\tx2240\tx2800\tx3360\tx3920\tx4480\tx5040\tx5600\tx6160\tx6720\pardirnatural\partightenfactor0
+
+\f0\fs21 \cf2 USB ID}]]></text>
+                    </content>
+                  </layer>
+                </layerList>
+              </layer>
+              <layer id="DE3DB348CA13B86">
+                <name>HwV_0</name>
+                <content xsi:type="Data.PageVectorGroup">
+                  <materialKey>53C848F547194FA9</materialKey>
+                </content>
+                <layerList>
+                  <layer id="D93E2B52754C1163">
+                    <name>HwV_0</name>
+                    <transform>
+                      <scale>
+                        <x>168</x>
+                        <y>20</y>
+                        <z>1</z>
+                      </scale>
+                      <translate>
+                        <x>120</x>
+                        <y>46</y>
+                      </translate>
+                    </transform>
+                    <content xsi:type="Data.PageTextShape">
+                      <verticalAlignment>Middle</verticalAlignment>
+                      <mediaType>text/rtf</mediaType>
+                      <text><![CDATA[{\rtf1\ansi\ansicpg1252\cocoartf2908
+\cocoatextscaling0\cocoaplatform0{\fonttbl\f0\fnil\fcharset0 Menlo-Regular;}
+{\colortbl;\red255\green255\blue255;\red0\green0\blue0;}
+{\*\expandedcolortbl;;\csgray\c0;}
+\pard\tx560\tx1120\tx1680\tx2240\tx2800\tx3360\tx3920\tx4480\tx5040\tx5600\tx6160\tx6720\pardirnatural\qr\partightenfactor0
+
+\f0\fs20 \cf2 Brother PT-E720BT}]]></text>
+                    </content>
+                  </layer>
+                </layerList>
+              </layer>
+              <layer id="759887054EC4C8B">
+                <name>HwK_0</name>
+                <content xsi:type="Data.PageVectorGroup">
+                  <materialKey>85D311B4E7A40B74</materialKey>
+                </content>
+                <layerList>
+                  <layer id="F627D7F6F43644D6">
+                    <name>HwK_0</name>
+                    <transform>
+                      <scale>
+                        <x>100</x>
+                        <y>20</y>
+                        <z>1</z>
+                      </scale>
+                      <translate>
+                        <x>22</x>
+                        <y>46</y>
+                      </translate>
+                    </transform>
+                    <content xsi:type="Data.PageTextShape">
+                      <verticalAlignment>Middle</verticalAlignment>
+                      <mediaType>text/rtf</mediaType>
+                      <text><![CDATA[{\rtf1\ansi\ansicpg1252\cocoartf2908
+\cocoatextscaling0\cocoaplatform0{\fonttbl\f0\fnil\fcharset0 SFProText-Regular;}
+{\colortbl;\red255\green255\blue255;\red0\green0\blue0;}
+{\*\expandedcolortbl;;\csgray\c0;}
+\pard\tx560\tx1120\tx1680\tx2240\tx2800\tx3360\tx3920\tx4480\tx5040\tx5600\tx6160\tx6720\pardirnatural\partightenfactor0
+
+\f0\fs21 \cf2 Model}]]></text>
+                    </content>
+                  </layer>
+                </layerList>
+              </layer>
+              <layer id="70DD849D8F93EE6A">
+                <name>HwRefresh</name>
+                <content xsi:type="Data.PageVectorGroup">
+                  <materialKey>B2F8825847BB3162</materialKey>
+                </content>
+                <layerList>
+                  <layer id="9637AD8B2718B1DA">
+                    <name>HwRefresh</name>
+                    <transform>
+                      <scale>
+                        <x>62</x>
+                        <y>28</y>
+                        <z>1</z>
+                      </scale>
+                      <translate>
+                        <x>226</x>
+                        <y>13</y>
+                      </translate>
+                    </transform>
+                    <content xsi:type="Data.PageTextShape">
+                      <verticalAlignment>Middle</verticalAlignment>
+                      <mediaType>text/rtf</mediaType>
+                      <text><![CDATA[{\rtf1\ansi\ansicpg1252\cocoartf2908
+\cocoatextscaling0\cocoaplatform0{\fonttbl\f0\fnil\fcharset0 SFProText-Medium;}
+{\colortbl;\red255\green255\blue255;\red0\green0\blue0;}
+{\*\expandedcolortbl;;\csgray\c0;}
+\pard\tx560\tx1120\tx1680\tx2240\tx2800\tx3360\tx3920\tx4480\tx5040\tx5600\tx6160\tx6720\pardirnatural\qr\partightenfactor0
+
+\f0\fs20 \cf2 \uc0\u8635  Refresh}]]></text>
+                    </content>
+                  </layer>
+                </layerList>
+              </layer>
+              <layer id="15B6B9D963F5FD88">
+                <name>HwTitle</name>
+                <content xsi:type="Data.PageVectorGroup">
+                  <materialKey>238D0D0531B4D57</materialKey>
+                </content>
+                <layerList>
+                  <layer id="556B718B107AD193">
+                    <name>HwTitle</name>
+                    <transform>
+                      <scale>
+                        <x>140</x>
+                        <y>28</y>
+                        <z>1</z>
+                      </scale>
+                      <translate>
+                        <x>22</x>
+                        <y>13</y>
+                      </translate>
+                    </transform>
+                    <content xsi:type="Data.PageTextShape">
+                      <verticalAlignment>Middle</verticalAlignment>
+                      <mediaType>text/rtf</mediaType>
+                      <text><![CDATA[{\rtf1\ansi\ansicpg1252\cocoartf2908
+\cocoatextscaling0\cocoaplatform0{\fonttbl\f0\fnil\fcharset0 SFProText-Semibold;}
+{\colortbl;\red255\green255\blue255;\red0\green0\blue0;}
+{\*\expandedcolortbl;;\csgray\c0;}
+\pard\tx560\tx1120\tx1680\tx2240\tx2800\tx3360\tx3920\tx4480\tx5040\tx5600\tx6160\tx6720\pardirnatural\partightenfactor0
+
+\f0\b\fs20 \cf2 HARDWARE}]]></text>
+                    </content>
+                  </layer>
+                </layerList>
+              </layer>
+              <layer id="A910EB4E17C30DFA">
+                <name>HwHdrLine</name>
+                <content xsi:type="Data.PageVectorGroup">
+                  <materialKey>31E3BB175F31EBF4</materialKey>
+                </content>
+                <layerList>
+                  <layer id="9045F5666B5E672F">
+                    <name>HwHdrLine</name>
+                    <transform>
+                      <scale>
+                        <x>286</x>
+                        <y>1</y>
+                        <z>1</z>
+                      </scale>
+                      <translate>
+                        <x>12</x>
+                        <y>41</y>
+                      </translate>
+                    </transform>
+                    <content xsi:type="Data.PageRectangleShape"/>
+                  </layer>
+                </layerList>
+              </layer>
+              <layer id="B2DB7046FFF5CF98">
+                <name>HwHdr</name>
+                <content xsi:type="Data.PageVectorGroup">
+                  <materialKey>3E80068FF7A58B47</materialKey>
+                </content>
+                <layerList>
+                  <layer id="AB7383E4882E3E71">
+                    <name>HwHdr</name>
+                    <transform>
+                      <scale>
+                        <x>284</x>
+                        <y>28</y>
+                        <z>1</z>
+                      </scale>
+                      <translate>
+                        <x>13</x>
+                        <y>13</y>
+                      </translate>
+                    </transform>
+                    <content xsi:type="Data.PageRectangleShape">
+                      <topLeftRadius>4</topLeftRadius>
+                      <topRightRadius>4</topRightRadius>
+                      <bottomLeftRadius>4</bottomLeftRadius>
+                      <bottomRightRadius>4</bottomRightRadius>
+                      <cornerExponent>4</cornerExponent>
+                    </content>
+                  </layer>
+                </layerList>
+              </layer>
+              <layer id="9927C37E32B6399D">
+                <name>HwPanel</name>
+                <content xsi:type="Data.PageVectorGroup">
+                  <materialKey>6500072A83DE8CAC</materialKey>
+                </content>
+                <layerList>
+                  <layer id="CF6421AEC75D8DBA">
+                    <name>HwPanel</name>
+                    <transform>
+                      <scale>
+                        <x>286</x>
+                        <y>152</y>
+                        <z>1</z>
+                      </scale>
+                      <translate>
+                        <x>12</x>
+                        <y>12</y>
+                      </translate>
+                    </transform>
+                    <content xsi:type="Data.PageRectangleShape">
+                      <topLeftRadius>5</topLeftRadius>
+                      <topRightRadius>5</topRightRadius>
+                      <bottomLeftRadius>5</bottomLeftRadius>
+                      <bottomRightRadius>5</bottomRightRadius>
+                      <cornerExponent>4</cornerExponent>
+                    </content>
+                  </layer>
+                </layerList>
+              </layer>
+              <layer id="D7C65F8FBDEB394E">
+                <name>CardBg</name>
+                <content xsi:type="Data.PageVectorGroup">
+                  <materialKey>639DB3B51AEB1697</materialKey>
+                </content>
+                <layerList>
+                  <layer id="2BCCAA9DC39AE1AD">
+                    <name>CardBg</name>
+                    <transform>
+                      <scale>
+                        <x>310</x>
+                        <y>296</y>
+                        <z>1</z>
+                      </scale>
+                    </transform>
+                    <content xsi:type="Data.PageRectangleShape">
+                      <topLeftRadius>7</topLeftRadius>
+                      <topRightRadius>7</topRightRadius>
+                      <bottomLeftRadius>7</bottomLeftRadius>
+                      <bottomRightRadius>7</bottomRightRadius>
+                      <cornerExponent>5</cornerExponent>
+                    </content>
+                  </layer>
+                </layerList>
+              </layer>
+            </layerList>
+          </layer>
+        </layerList>
+      </page>
+    </pageList>
+  </document>
+</skala>
