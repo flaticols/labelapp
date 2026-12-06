@@ -1,7 +1,7 @@
 use crate::app::LabelAppView;
 use crate::placeholders::placeholder_chip;
 use gpui_kit::component::{
-    ActiveTheme as _, Sizable as _, Size, h_flex,
+    ActiveTheme as _, FocusableExt as _, Sizable as _, h_flex,
     input::{Input, Textarea},
     select::Select,
 };
@@ -459,19 +459,30 @@ fn populate_block_controls(
     }
 }
 
-fn render_font_picker(view: &LabelAppView, tokens: &AppTokens) -> AnyElement {
+fn render_font_picker(view: &LabelAppView, tokens: &AppTokens) -> impl IntoElement {
     Select::new(&view.font_select_state)
-        .with_size(Size::XSmall)
+        .small()
         .placeholder("Choose font…")
         .search_placeholder("Search fonts…")
         .accessibility_label("Font Family")
         .highlight_matches(true)
-        .menu_width(px(240.))
-        .menu_max_h(px(280.))
+        .focus_ring(false)
+        .scroll_bounce(false)
+        .menu_max_h(rems(13.))
+        .empty(|_, cx| {
+            div()
+                .px(px(8.))
+                .py(px(6.))
+                .text_size(ui_text_size(10.5))
+                .text_color(cx.theme().muted_foreground)
+                .child("No matching fonts")
+        })
         .w_full()
-        .h(px(22.))
+        .h(px(20.))
+        .py_0()
+        .text_size(ui_text_size(10.5))
+        .text_color(tokens.text)
         .bg(tokens.control_bg)
         .border_color(tokens.border)
         .rounded(px(3.))
-        .into_any_element()
 }
