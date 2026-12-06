@@ -145,6 +145,10 @@ impl LocalStore {
 
     pub fn load_template(&self, slug: &str) -> Result<LabelDesign, StorageError> {
         let path = self.templates_dir().join(format!("{slug}.toml"));
+        Self::load_template_path(&path)
+    }
+
+    pub fn load_template_path(path: &Path) -> Result<LabelDesign, StorageError> {
         let raw = fs::read_to_string(path)?;
         let design = toml::from_str(&raw)?;
         Ok(design)

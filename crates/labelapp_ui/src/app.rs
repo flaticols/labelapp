@@ -26,10 +26,18 @@ gpui_kit::actions!(
     [
         PrintLabel,
         SaveTemplate,
+        ExportPng,
         RefreshPrinter,
+        FeedAndCut,
+        ShowLibrary,
         ToggleBatch,
         ToggleSidebar,
-        ToggleInspector
+        ToggleInspector,
+        ZoomFit,
+        Zoom100,
+        Zoom200,
+        Zoom300,
+        TogglePixelGrid
     ]
 );
 
@@ -245,6 +253,9 @@ impl LabelAppView {
 
         view.sync_inputs_from_selection(window, cx);
         view.rebuild_preview(window, cx);
+        view.focus_handle.focus(window, cx);
+        view.sync_window_title(window);
+        view.sync_menus(cx);
 
         // Bridge background USB worker events onto the GPUI main loop.
         let win_handle = window.window_handle();
@@ -890,6 +901,9 @@ impl LabelAppView {
     }
 
     pub fn open_save_template_dialog(&mut self, window: &mut Window, cx: &mut Context<Self>) {
+        if window.has_active_dialog(cx) {
+            return;
+        }
         let name_input = cx.new(|cx| {
             InputState::new(window, cx)
                 .default_value(self.design.name.clone())
@@ -925,6 +939,7 @@ impl LabelAppView {
                     view_for_ok.update(cx, |this, cx| {
                         if !next_name.is_empty() {
                             this.design.name = next_name;
+                            this.sync_window_title(window);
                         }
                         match this.store.save_template(&this.design) {
                             Ok(saved) => {
@@ -989,13 +1004,209 @@ impl LabelAppView {
         }
         self.selected_block_id = design.blocks.first().map(|b| b.id).unwrap_or(1);
         self.design = design;
+        self.sync_window_title(window);
         self.sync_inputs_from_selection(window, cx);
         self.recompute_batch_and_preview(window, cx);
+    }
+
+    pub fn menu_state(&self) -> crate::menu::MenuState {
+        crate::menu::MenuState {
+            show_left_sidebar: self.config.show_left_sidebar,
+            show_right_inspector: self.config.show_right_inspector,
+            show_batch: self.config.show_right_inspector
+                && self.right_sidebar_tab == RightSidebarTab::Batch,
+            zoom: self.zoom,
+            pixel_grid: self.pixel_grid,
+        }
+    }
+
+    fn sync_menus(&self, cx: &App) {
+        crate::menu::sync_menus(self.menu_state(), cx);
+    }
+
+    fn sync_window_title(&self, window: &mut Window) {
+        window.set_window_title(&format!("{} — LabelApp", self.design.name));
+    }
+
+    pub fn new_design(&mut self, window: &mut Window, cx: &mut Context<Self>) {
+        self.restore_design(LabelDesign::default(), window, cx);
+    }
+
+    pub fn open_template_file(&mut self, window: &mut Window, cx: &mut Context<Self>) {
+        if window.has_active_dialog(cx) {
+            return;
+        }
+        let picked = rfd::FileDialog::new()
+            .add_filter("Label Template (TOML)", &["toml"])
+            .set_directory(self.store.templates_dir())
+            .pick_file();
+        let Some(path) = picked else {
+            return;
+        };
+        match LocalStore::load_template_path(&path) {
+            Ok(design) => self.restore_design(design, window, cx),
+            Err(err) => {
+                window.push_notification(
+                    Notification::new()
+                        .title("Open Template Failed")
+                        .message(err.to_string())
+                        .with_type(NotificationType::Error),
+                    cx,
+                );
+            }
+        }
+    }
+
+    pub fn export_preview_png(&mut self, window: &mut Window, cx: &mut Context<Self>) {
+        if window.has_active_dialog(cx) {
+            return;
+        }
+        let preview_design = self
+            .batch_labels
+            .get(self.batch_preview_index)
+            .unwrap_or(&self.design);
+        let default_name = preview_design.name.trim().replace('/', "-");
+        let file_name = if default_name.is_empty() {
+            "label.png".to_string()
+        } else {
+            format!("{default_name}.png")
+        };
+        let Some(path) = rfd::FileDialog::new()
+            .add_filter("PNG Image", &["png"])
+            .set_file_name(file_name)
+            .save_file()
+        else {
+            return;
+        };
+
+        let composite = composite_tape_preview(&self.rendered, preview_design.tape, false);
+        let mut rgba = composite.bgra;
+        for pixel in rgba.as_chunks_mut::<4>().0 {
+            pixel.swap(0, 2);
+        }
+        let result = image::RgbaImage::from_raw(composite.width, composite.height, rgba)
+            .ok_or_else(|| "Invalid preview buffer dimensions".to_string())
+            .and_then(|img| img.save(&path).map_err(|err| err.to_string()));
+
+        match result {
+            Ok(()) => {
+                window.push_notification(
+                    Notification::new()
+                        .title("Exported PNG")
+                        .message(format!("Saved {}", path.display()))
+                        .with_type(NotificationType::Success),
+                    cx,
+                );
+            }
+            Err(err) => {
+                window.push_notification(
+                    Notification::new()
+                        .title("Export Failed")
+                        .message(err)
+                        .with_type(NotificationType::Error),
+                    cx,
+                );
+            }
+        }
+    }
+
+    pub fn open_about_dialog(&mut self, window: &mut Window, cx: &mut Context<Self>) {
+        if window.has_active_dialog(cx) {
+            return;
+        }
+        window.open_alert_dialog(cx, |dialog, _, cx| {
+            let theme = cx.theme();
+            dialog
+                .title("About LabelApp")
+                .description(format!(
+                    "LabelApp v{}\nBrother P-Touch label designer and USB print utility.\nLicense: GPL-3.0-or-later",
+                    env!("CARGO_PKG_VERSION")
+                ))
+                .close_button(true)
+                .child(
+                    div()
+                        .text_xs()
+                        .text_color(theme.muted_foreground)
+                        .child("Supports Brother P-Touch USB tape printers including PT-E720BT."),
+                )
+        });
+    }
+
+    pub fn open_shortcuts_dialog(&mut self, window: &mut Window, cx: &mut Context<Self>) {
+        if window.has_active_dialog(cx) {
+            return;
+        }
+        const SHORTCUTS: &[(&str, &str)] = &[
+            ("⌘N", "New Label"),
+            ("⌘O", "Open Template…"),
+            ("⇧⌘L", "Browse Library"),
+            ("⌘S", "Save Template…"),
+            ("⌘E", "Export PNG…"),
+            ("⌘P / ⌘⏎", "Print / Cancel Print"),
+            ("⌘R", "Refresh USB Printer"),
+            ("⌘K", "Feed & Cut Tape"),
+            ("⌘\\", "Toggle Left Sidebar"),
+            ("⇧⌘\\", "Toggle Right Sidebar"),
+            ("⌘B", "Toggle Batch Panel"),
+            ("⌘0 / ⌘1 / ⌘2 / ⌘3", "Preview Zoom (Fit / 1× / 2× / 3×)"),
+            ("⌘'", "Toggle Pixel Grid"),
+            ("⌃⌘F", "Toggle Full Screen"),
+            ("⌘W / ⌘M / ⌘H / ⌘Q", "Close / Minimize / Hide / Quit"),
+        ];
+        window.open_alert_dialog(cx, |dialog, _, cx| {
+            let theme = cx.theme().clone();
+            dialog
+                .title("Keyboard Shortcuts")
+                .width(px(460.))
+                .close_button(true)
+                .child(v_flex().gap_1().children(SHORTCUTS.iter().map(|(keys, desc)| {
+                    h_flex()
+                        .justify_between()
+                        .items_center()
+                        .py_0p5()
+                        .child(
+                            div()
+                                .text_xs()
+                                .text_color(theme.foreground)
+                                .child(*desc),
+                        )
+                        .child(
+                            div()
+                                .text_xs()
+                                .font_family(theme.mono_font_family.clone())
+                                .text_color(theme.muted_foreground)
+                                .child(*keys),
+                        )
+                })))
+        });
+    }
+
+    fn show_library(&mut self, cx: &mut Context<Self>) {
+        self.sidebar_tab = SidebarTab::Library;
+        if !self.config.show_left_sidebar {
+            self.config.show_left_sidebar = true;
+            let _ = self.store.save_config(&self.config);
+        }
+        self.sync_menus(cx);
+        cx.notify();
+    }
+
+    fn set_zoom(&mut self, zoom: PreviewZoom, cx: &mut Context<Self>) {
+        self.zoom = zoom;
+        self.sync_menus(cx);
+        cx.notify();
+    }
+
+    fn toggle_pixel_grid(&mut self, window: &mut Window, cx: &mut Context<Self>) {
+        self.pixel_grid = !self.pixel_grid;
+        self.sync_menus(cx);
+        self.rebuild_preview(window, cx);
     }
 
     fn toggle_sidebar(&mut self, cx: &mut Context<Self>) {
         self.config.show_left_sidebar = !self.config.show_left_sidebar;
         let _ = self.store.save_config(&self.config);
+        self.sync_menus(cx);
         cx.notify();
     }
 
@@ -1013,6 +1224,7 @@ impl LabelAppView {
     fn show_right_tab(&mut self, tab: RightSidebarTab, cx: &mut Context<Self>) {
         self.right_sidebar_tab = tab;
         if self.config.show_right_inspector {
+            self.sync_menus(cx);
             cx.notify();
         } else {
             self.toggle_inspector(cx);
@@ -1022,12 +1234,16 @@ impl LabelAppView {
     fn toggle_inspector(&mut self, cx: &mut Context<Self>) {
         self.config.show_right_inspector = !self.config.show_right_inspector;
         let _ = self.store.save_config(&self.config);
+        self.sync_menus(cx);
         cx.notify();
     }
 }
 
 impl Render for LabelAppView {
-    fn render(&mut self, _: &mut Window, cx: &mut Context<Self>) -> impl IntoElement {
+    fn render(&mut self, window: &mut Window, cx: &mut Context<Self>) -> impl IntoElement {
+        if window.focused(cx).is_none() {
+            self.focus_handle.focus(window, cx);
+        }
         let theme = cx.theme().clone();
         let printing = self.is_printing();
 
@@ -1130,12 +1346,10 @@ impl Render for LabelAppView {
             self.batch_preview_index,
             self.batch_labels.len(),
             cx.listener_fn(|this, z, _, cx| {
-                this.zoom = z;
-                cx.notify();
+                this.set_zoom(z, cx);
             }),
             cx.listener_fn0(|this, w, cx| {
-                this.pixel_grid = !this.pixel_grid;
-                this.rebuild_preview(w, cx);
+                this.toggle_pixel_grid(w, cx);
             }),
             cx.listener_fn0(|this, w, cx| {
                 this.batch_preview_index = this.batch_preview_index.saturating_sub(1);
@@ -1213,8 +1427,17 @@ impl Render for LabelAppView {
             .on_action(cx.listener(|this, _: &SaveTemplate, w, cx| {
                 this.open_save_template_dialog(w, cx);
             }))
+            .on_action(cx.listener(|this, _: &ExportPng, w, cx| {
+                this.export_preview_png(w, cx);
+            }))
             .on_action(cx.listener(|this, _: &RefreshPrinter, _, cx| {
                 this.refresh_printer(cx);
+            }))
+            .on_action(cx.listener(|this, _: &FeedAndCut, _, cx| {
+                this.feed_and_cut(cx);
+            }))
+            .on_action(cx.listener(|this, _: &ShowLibrary, _, cx| {
+                this.show_library(cx);
             }))
             .on_action(cx.listener(|this, _: &ToggleBatch, _, cx| {
                 this.toggle_batch(cx);
@@ -1224,6 +1447,21 @@ impl Render for LabelAppView {
             }))
             .on_action(cx.listener(|this, _: &ToggleInspector, _, cx| {
                 this.toggle_inspector(cx);
+            }))
+            .on_action(cx.listener(|this, _: &ZoomFit, _, cx| {
+                this.set_zoom(PreviewZoom::Fit, cx);
+            }))
+            .on_action(cx.listener(|this, _: &Zoom100, _, cx| {
+                this.set_zoom(PreviewZoom::Scale100, cx);
+            }))
+            .on_action(cx.listener(|this, _: &Zoom200, _, cx| {
+                this.set_zoom(PreviewZoom::Scale200, cx);
+            }))
+            .on_action(cx.listener(|this, _: &Zoom300, _, cx| {
+                this.set_zoom(PreviewZoom::Scale300, cx);
+            }))
+            .on_action(cx.listener(|this, _: &TogglePixelGrid, w, cx| {
+                this.toggle_pixel_grid(w, cx);
             }))
             .child(titlebar)
             .child(div().flex_1().min_h_0().child(main_split))
