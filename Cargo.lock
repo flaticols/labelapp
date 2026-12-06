@@ -3940,7 +3940,7 @@ dependencies = [
 
 [[package]]
 name = "labelapp"
-version = "0.3.0"
+version = "0.4.0"
 dependencies = [
  "clap",
  "env_logger",
@@ -3954,7 +3954,7 @@ dependencies = [
 
 [[package]]
 name = "labelapp_components_ui"
-version = "0.3.0"
+version = "0.4.0"
 dependencies = [
  "gpui-kit",
  "labelapp_core",
@@ -3968,7 +3968,7 @@ dependencies = [
 
 [[package]]
 name = "labelapp_core"
-version = "0.3.0"
+version = "0.4.0"
 dependencies = [
  "barcoders",
  "chrono",
@@ -3986,7 +3986,7 @@ dependencies = [
 
 [[package]]
 name = "labelapp_printer"
-version = "0.3.0"
+version = "0.4.0"
 dependencies = [
  "async-channel",
  "log",
@@ -3997,7 +3997,7 @@ dependencies = [
 
 [[package]]
 name = "labelapp_ui"
-version = "0.3.0"
+version = "0.4.0"
 dependencies = [
  "async-channel",
  "chrono",
@@ -4016,7 +4016,7 @@ dependencies = [
 
 [[package]]
 name = "labelapp_updater"
-version = "0.3.0"
+version = "0.4.0"
 dependencies = [
  "async-channel",
  "directories",
