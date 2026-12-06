@@ -502,7 +502,7 @@ fn build_sections_inner(
             Some("⌘,"),
             IconName::Settings,
             &["preferences", "appearance", "font", "haptic", "cli"],
-            |_, w, cx| crate::settings::open_settings(w, cx),
+            |_, _, cx| crate::settings::open_settings(cx),
         ),
         entry(
             "Keyboard Shortcuts & Gestures",

@@ -68,6 +68,7 @@ pub fn set_active_window(
     view: &Entity<LabelAppView>,
     cx: &mut App,
 ) {
+    crate::settings::set_preferences_store(view.read(cx).store.clone(), cx);
     cx.set_global(ActiveLabelApp(Some((window, view.downgrade()))));
 }
 
@@ -146,9 +147,7 @@ pub fn init(cx: &mut App) {
         });
     });
     cx.on_action(|_: &OpenSettings, cx| {
-        with_or_open_main_view(cx, |_, window, cx| {
-            crate::settings::open_settings(window, cx);
-        });
+        crate::settings::open_settings(cx);
     });
     cx.on_action(|_: &ShowShortcuts, cx| {
         with_or_open_main_view(cx, |view, window, cx| {
@@ -190,6 +189,10 @@ pub fn init(cx: &mut App) {
     });
 
     sync_menus(MenuState::default(), cx);
+}
+
+pub(crate) fn main_view(cx: &App) -> Option<Entity<LabelAppView>> {
+    active_window_handle(cx)?.1.upgrade()
 }
 
 fn active_window_handle(cx: &App) -> Option<(AnyWindowHandle, WeakEntity<LabelAppView>)> {

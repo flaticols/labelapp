@@ -1,4 +1,3 @@
-use crate::app::LabelAppView;
 use gpui_kit::assets::IconName;
 use gpui_kit::component::button::Button;
 use gpui_kit::component::notification::{Notification, NotificationType};
@@ -9,7 +8,7 @@ use gpui_kit::component::{Disableable as _, Sizable as _, WindowExt as _, theme:
 use gpui_kit::*;
 use labelapp_components_ui::{HapticPattern, perform_haptic, set_haptics_enabled};
 use labelapp_core::storage::{
-    DEFAULT_UI_FONT_SIZE, MAX_UI_FONT_SIZE, MIN_UI_FONT_SIZE, UiTypography,
+    AppConfig, DEFAULT_UI_FONT_SIZE, LocalStore, MAX_UI_FONT_SIZE, MIN_UI_FONT_SIZE, UiTypography,
 };
 
 pub(crate) fn apply_typography(typography: &UiTypography, cx: &mut App) {
@@ -24,29 +23,134 @@ pub(crate) fn apply_typography(typography: &UiTypography, cx: &mut App) {
     });
 }
 
-pub(crate) fn open_settings(window: &mut Window, cx: &mut Context<LabelAppView>) {
-    if window.has_active_dialog(cx) {
-        return;
+#[derive(Default)]
+struct SettingsWindow {
+    handle: Option<AnyWindowHandle>,
+    store: Option<LocalStore>,
+}
+
+impl Global for SettingsWindow {}
+
+pub(crate) fn set_preferences_store(store: LocalStore, cx: &mut App) {
+    cx.default_global::<SettingsWindow>().store = Some(store);
+}
+
+struct SettingsView {
+    pages: Vec<SettingPage>,
+}
+
+impl Render for SettingsView {
+    fn render(&mut self, _: &mut Window, _: &mut Context<Self>) -> impl IntoElement {
+        div().size_full().child(
+            Settings::new("labelapp-settings")
+                .sidebar_width(px(184.))
+                .sidebar_size_range(px(150.)..px(245.))
+                .pages(self.pages.clone()),
+        )
     }
-    let pages = [appearance_page(cx), agent_cli_page()];
-    window.open_dialog(cx, move |dialog, _, _| {
-        dialog
-            .title("Settings")
-            .width(px(860.))
-            .margin_top(px(52.))
-            .child(
-                div().h(px(455.)).w_full().child(
-                    Settings::new("labelapp-settings")
-                        .sidebar_width(px(184.))
-                        .sidebar_size_range(px(150.)..px(245.))
-                        .pages(pages.clone()),
-                ),
-            )
+}
+
+fn activate_settings_window(cx: &mut App) -> bool {
+    let Some(handle) = cx.default_global::<SettingsWindow>().handle else {
+        return false;
+    };
+    if handle
+        .update(cx, |_, window, _| window.activate_window())
+        .is_ok()
+    {
+        cx.activate(true);
+        return true;
+    }
+    cx.default_global::<SettingsWindow>().handle = None;
+    false
+}
+
+pub(crate) fn open_settings(cx: &mut App) {
+    // Dispatch may still have the source window leased out. Open or focus the
+    // OS window only after dispatch completes, including from the palette.
+    cx.defer(move |cx| {
+        if activate_settings_window(cx) {
+            return;
+        }
+        let store = match cx.default_global::<SettingsWindow>().store.clone() {
+            Some(store) => store,
+            None => match LocalStore::open_default() {
+                Ok(store) => store,
+                Err(err) => {
+                    log::error!("Could not open Settings preferences: {err}");
+                    return;
+                }
+            },
+        };
+        set_preferences_store(store.clone(), cx);
+        show_settings(store, cx);
     });
 }
 
-fn appearance_page(cx: &Context<LabelAppView>) -> SettingPage {
-    let view = cx.weak_entity();
+fn show_settings(store: LocalStore, cx: &mut App) {
+    let pages = vec![appearance_page(&store, cx), agent_cli_page()];
+    let options = WindowOptions {
+        titlebar: Some(TitlebarOptions {
+            title: Some("Settings".into()),
+            ..Default::default()
+        }),
+        window_bounds: Some(WindowBounds::Windowed(Bounds::centered(
+            None,
+            size(px(860.), px(540.)),
+            cx,
+        ))),
+        window_min_size: Some(size(px(640.), px(400.))),
+        ..Default::default()
+    };
+    match gpui_kit::open_window(options, cx, |window, cx| {
+        sync_appearance(&store, window, cx);
+        window
+            .observe_window_appearance(move |window, cx| {
+                sync_appearance(&store, window, cx);
+            })
+            .detach();
+        cx.new(|_| SettingsView { pages })
+    }) {
+        Ok((handle, _)) => {
+            cx.default_global::<SettingsWindow>().handle = Some(handle);
+            cx.activate(true);
+        }
+        Err(err) => log::error!("Could not open Settings window: {err}"),
+    }
+}
+
+fn sync_appearance(store: &LocalStore, window: &mut Window, cx: &mut App) {
+    Theme::sync_system_appearance(Some(window), cx);
+    apply_typography(&read_config(store, cx).ui_typography, cx);
+}
+
+fn read_config(store: &LocalStore, cx: &App) -> AppConfig {
+    crate::menu::main_view(cx)
+        .map(|view| view.read(cx).config.clone())
+        .unwrap_or_else(|| store.load_config())
+}
+
+// Resolve the live editor on every change rather than retaining the editor
+// that opened Settings. With no editor, update the persisted preferences.
+fn change_config(store: &LocalStore, cx: &mut App, change: impl FnOnce(&mut AppConfig)) {
+    let mut config = read_config(store, cx);
+    change(&mut config);
+    if let Err(err) = store.save_config(&config) {
+        log::warn!("Could not save settings: {err}");
+    }
+    apply_typography(&config.ui_typography, cx);
+    set_haptics_enabled(config.haptic_feedback);
+    if let Some(view) = crate::menu::main_view(cx) {
+        view.update(cx, |view, cx| {
+            view.config = config;
+            view.sync_menus(cx);
+            cx.notify();
+        });
+    }
+    cx.refresh_windows();
+}
+
+fn appearance_page(store: &LocalStore, cx: &App) -> SettingPage {
     let mut fonts = cx.text_system().all_font_names();
     fonts.retain(|name| !name.starts_with('.') && !name.is_empty());
     fonts.sort_unstable();
@@ -62,41 +166,37 @@ fn appearance_page(cx: &Context<LabelAppView>) -> SettingPage {
         .map(|size| (size.to_string().into(), format!("{size} px").into()))
         .collect();
 
-    let font_view = view.clone();
-    let set_font_view = view.clone();
-    let size_view = view.clone();
+    let font_store = store.clone();
+    let set_font_store = store.clone();
+    let size_store = store.clone();
+    let set_size_store = store.clone();
     let font = SettingField::scrollable_dropdown(
         font_options,
         move |cx| {
-            font_view
-                .upgrade()
-                .and_then(|view| view.read(cx).config.ui_typography.font_family.clone())
+            read_config(&font_store, cx)
+                .ui_typography
+                .font_family
                 .unwrap_or_default()
                 .into()
         },
         move |value, cx| {
-            change_typography(&set_font_view, cx, |typography| {
-                typography.font_family = (!value.is_empty()).then(|| value.to_string());
+            change_config(&set_font_store, cx, |config| {
+                config.ui_typography.font_family = (!value.is_empty()).then(|| value.to_string());
             });
         },
     )
     .default_value(SharedString::default());
-    let haptics_read = view.clone();
-    let haptics_write = view.clone();
+    let haptics_read = store.clone();
+    let haptics_write = store.clone();
     let haptics_field = SettingField::switch(
-        move |cx| {
-            haptics_read
-                .upgrade()
-                .map(|v| v.read(cx).config.haptic_feedback)
-                .unwrap_or(true)
-        },
+        move |cx| read_config(&haptics_read, cx).haptic_feedback,
         move |enabled, cx| {
-            let _ = haptics_write.update(cx, |this, cx| {
-                this.set_haptic_feedback(enabled, cx);
-                if enabled {
-                    perform_haptic(HapticPattern::Alignment);
-                }
+            change_config(&haptics_write, cx, |config| {
+                config.haptic_feedback = enabled;
             });
+            if enabled {
+                perform_haptic(HapticPattern::Alignment);
+            }
         },
     )
     .default_value(true);
@@ -104,22 +204,21 @@ fn appearance_page(cx: &Context<LabelAppView>) -> SettingPage {
     let size = SettingField::dropdown(
         size_options,
         move |cx| {
-            size_view
-                .upgrade()
-                .map(|view| view.read(cx).config.ui_typography.font_size)
-                .unwrap_or(DEFAULT_UI_FONT_SIZE)
+            read_config(&size_store, cx)
+                .ui_typography
+                .font_size
                 .to_string()
                 .into()
         },
         move |value, cx| {
             if let Ok(size) = value.parse() {
-                change_typography(&view, cx, |typography| typography.font_size = size);
+                change_config(&set_size_store, cx, |config| {
+                    config.ui_typography.font_size = size;
+                });
             }
         },
     )
     .default_value(DEFAULT_UI_FONT_SIZE.to_string());
-
-    let _ = set_haptics_enabled;
 
     SettingPage::new("Appearance")
         .description("Change the app interface without changing label artwork or printed text.")
@@ -138,20 +237,6 @@ fn appearance_page(cx: &Context<LabelAppView>) -> SettingPage {
                     "Play subtle Force Touch trackpad detents on zoom snaps, slider ticks, gestures, and prints.",
                 )]),
         )
-}
-
-fn change_typography(
-    view: &WeakEntity<LabelAppView>,
-    cx: &mut App,
-    change: impl FnOnce(&mut UiTypography),
-) {
-    let _ = view.update(cx, |view, cx| {
-        change(&mut view.config.ui_typography);
-        if let Err(err) = view.store.save_config(&view.config) {
-            log::warn!("Could not save appearance settings: {err}");
-        }
-        apply_typography(&view.config.ui_typography, cx);
-    });
 }
 
 fn agent_cli_page() -> SettingPage {
