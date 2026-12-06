@@ -26,11 +26,39 @@ pub enum StorageError {
     Json(#[from] serde_json::Error),
 }
 
+pub const DEFAULT_UI_FONT_SIZE: u8 = 13;
+pub const MIN_UI_FONT_SIZE: u8 = 11;
+pub const MAX_UI_FONT_SIZE: u8 = 18;
+
+#[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]
+#[serde(default)]
+pub struct UiTypography {
+    pub font_family: Option<String>,
+    pub font_size: u8,
+}
+
+impl Default for UiTypography {
+    fn default() -> Self {
+        Self {
+            font_family: None,
+            font_size: DEFAULT_UI_FONT_SIZE,
+        }
+    }
+}
+
+fn default_haptic_feedback() -> bool {
+    true
+}
+
 #[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]
 pub struct AppConfig {
     pub offline_tape: TapeSpec,
     pub show_left_sidebar: bool,
     pub show_right_inspector: bool,
+    #[serde(default)]
+    pub ui_typography: UiTypography,
+    #[serde(default = "default_haptic_feedback")]
+    pub haptic_feedback: bool,
 }
 
 impl Default for AppConfig {
@@ -39,11 +67,13 @@ impl Default for AppConfig {
             offline_tape: TapeSpec::default(),
             show_left_sidebar: true,
             show_right_inspector: true,
+            ui_typography: UiTypography::default(),
+            haptic_feedback: true,
         }
     }
 }
 
-#[derive(Debug, Clone, PartialEq, Eq)]
+#[derive(Debug, Clone, PartialEq, Eq, Serialize)]
 pub struct TemplateSummary {
     pub slug: String,
     pub name: String,
@@ -487,6 +517,7 @@ mod tests {
     #[test]
     fn ignores_legacy_theme_without_resetting_other_preferences() {
         let mut json = serde_json::to_value(AppConfig::default()).unwrap();
+        json.as_object_mut().unwrap().remove("ui_typography");
         json["theme"] = serde_json::json!("zed_one_dark");
         json["show_left_sidebar"] = serde_json::json!(false);
         json["offline_tape"]["width_mm"] = serde_json::json!(24);
@@ -494,7 +525,37 @@ mod tests {
         let config: AppConfig = serde_json::from_value(json).unwrap();
         assert!(!config.show_left_sidebar);
         assert_eq!(config.offline_tape.width_mm, 24);
+        assert_eq!(config.ui_typography, UiTypography::default());
         assert!(serde_json::to_value(config).unwrap().get("theme").is_none());
+    }
+
+    #[test]
+    fn saves_ui_typography_with_other_preferences() {
+        let dir = temp_dir("ui_typography");
+        let store = LocalStore::open_at(dir.clone()).unwrap();
+        let config = AppConfig {
+            show_right_inspector: false,
+            ui_typography: UiTypography {
+                font_family: Some("Helvetica".into()),
+                font_size: 16,
+            },
+            haptic_feedback: false,
+            ..Default::default()
+        };
+        store.save_config(&config).unwrap();
+        assert_eq!(store.load_config(), config);
+        fs::remove_dir_all(dir).unwrap();
+    }
+
+    #[test]
+    fn haptic_feedback_defaults_on_for_legacy_configs() {
+        let legacy = r#"{
+            "offline_tape": {"width_mm": 12, "tape_color": 1, "text_color": 8},
+            "show_left_sidebar": true,
+            "show_right_inspector": true
+        }"#;
+        let config: AppConfig = serde_json::from_str(legacy).unwrap();
+        assert!(config.haptic_feedback);
     }
 
     #[test]

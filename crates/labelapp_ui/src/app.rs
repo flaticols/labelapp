@@ -1,29 +1,36 @@
+use crate::palette::open_command_palette;
 use crate::placeholders::placeholder_content;
 use crate::sidebar::{render_right_sidebar, render_sidebar};
 use gpui_kit::assets::IconName;
 use gpui_kit::base::ElementExt as _;
+use gpui_kit::component::IndexPath;
 use gpui_kit::component::button::{Button, ButtonVariants as _};
 use gpui_kit::component::input::{Input, InputEvent, InputState, TextareaState};
 use gpui_kit::component::notification::{Notification, NotificationType};
 use gpui_kit::component::resizable::{HandleEdge, resize_handle};
+use gpui_kit::component::searchable_list::SearchableVec;
+use gpui_kit::component::select::{SelectEvent, SelectState};
 use gpui_kit::component::status_bar::StatusBar;
 use gpui_kit::component::{
     ActiveTheme as _, Sizable as _, TitleBar, WindowExt as _, h_flex, v_flex,
 };
 use gpui_kit::prelude::FluentBuilder as _;
 use gpui_kit::*;
+use labelapp_components_ui::theme::ui_text_size;
 use labelapp_components_ui::{
-    AppTokens, BatchFilmstrip, BatchFilmstripItem, PreviewZoom, PrinterStatusPill,
-    TapePreviewCanvas,
+    AppTokens, BatchFilmstrip, BatchFilmstripItem, HapticPattern, PreviewZoom, PrinterStatusPill,
+    TapePreviewCanvas, perform_haptic, set_haptics_enabled,
 };
+use labelapp_core::storage::{MAX_UI_FONT_SIZE, MIN_UI_FONT_SIZE};
 use labelapp_core::{
-    AppConfig, BarcodeSymbology, BatchMode, BatchSpec, HistoryEntry, ImageBinarize, LabelBlock,
-    LabelDesign, LocalStore, QrEcLevel, RenderedLabel, StripRenderer, TapeSpec, TemplateSummary,
-    composite_tape_preview, default_e720bt_device_info, tape_palette,
+    AppConfig, BarcodeSymbology, BatchMode, BatchSpec, BlockKind, BlockTextAlign, HistoryEntry,
+    ImageBinarize, LabelBlock, LabelDesign, LocalStore, QrEcLevel, RenderedLabel, StripRenderer,
+    TapeSpec, TemplateSummary, composite_tape_preview, default_e720bt_device_info, tape_palette,
 };
 use labelapp_printer::{PrintTarget, PrinterEvent, PrinterService, PrinterSnapshot};
 use ptouch_core::CancellationToken;
 use std::cell::Cell;
+use std::collections::HashMap;
 use std::rc::Rc;
 use std::sync::Arc;
 
@@ -43,7 +50,34 @@ gpui_kit::actions!(
         Zoom100,
         Zoom200,
         Zoom300,
-        TogglePixelGrid
+        ZoomIn,
+        ZoomOut,
+        TogglePixelGrid,
+        OpenCommandPalette,
+        PickFont,
+        FocusEditor,
+        FocusBlocks,
+        AddTextBlock,
+        AddQrBlock,
+        AddBarcodeBlock,
+        AddImageBlock,
+        AddSpacerBlock,
+        SelectPrevBlock,
+        SelectNextBlock,
+        MoveBlockEarlier,
+        MoveBlockLater,
+        ToggleBlockEnabled,
+        DeleteBlock,
+        CycleTextAlign,
+        ToggleTextInvert,
+        ToggleCenterVertically,
+        FontSizeAuto,
+        FontSizeLarger,
+        FontSizeSmaller,
+        PrevBatchLabel,
+        NextBatchLabel,
+        CycleTapeWidth,
+        ToggleHaptics,
     ]
 );
 
@@ -127,18 +161,18 @@ pub struct LabelAppView {
     pub batch_preview_index: usize,
 
     pub selected_block_id: u64,
+    block_focus_handles: Rc<std::cell::RefCell<HashMap<u64, FocusHandle>>>,
     pub sidebar_tab: SidebarTab,
     pub left_sidebar_width: Pixels,
     pub right_sidebar_width: Pixels,
     main_split_bounds: Rc<Cell<Bounds<Pixels>>>,
     pub folders: TweakFolders,
-    pub available_fonts: Vec<String>,
 
     pub text_area_state: Entity<TextareaState>,
     pub code_value_state: Entity<InputState>,
     pub code_caption_state: Entity<InputState>,
     pub batch_list_state: Entity<TextareaState>,
-    pub font_search_state: Entity<InputState>,
+    pub font_select_state: Entity<SelectState<SearchableVec<String>>>,
     syncing_inputs: bool,
 
     pub renderer: StripRenderer,
@@ -167,7 +201,29 @@ impl LabelAppView {
             LocalStore::open_at(std::env::temp_dir().join("labelapp-data"))
                 .expect("open fallback store")
         });
-        let config = store.load_config();
+        Self::new_with_store(store, PrinterService::spawn(), window, cx)
+    }
+
+    pub(crate) fn new_with_store(
+        store: LocalStore,
+        printer_service: PrinterService,
+        window: &mut Window,
+        cx: &mut Context<Self>,
+    ) -> Self {
+        let mut config = store.load_config();
+        let typography = &mut config.ui_typography;
+        typography.font_size = typography
+            .font_size
+            .clamp(MIN_UI_FONT_SIZE, MAX_UI_FONT_SIZE);
+        if typography
+            .font_family
+            .as_ref()
+            .is_some_and(|font| !cx.text_system().all_font_names().contains(font))
+        {
+            typography.font_family = None;
+        }
+        crate::settings::apply_typography(typography, cx);
+        set_haptics_enabled(config.haptic_feedback);
         let templates = store.list_templates().unwrap_or_default();
         let history = store.load_history();
 
@@ -196,13 +252,24 @@ impl LabelAppView {
                 .placeholder("ETH-01\nETH-02\nETH-03")
                 .auto_grow(3, 6)
         });
-        let font_search_state =
-            cx.new(|cx| InputState::new(window, cx).placeholder("Search fonts..."));
-
         let mut fonts = ptouch_render::font::list_fonts();
         if fonts.is_empty() {
             fonts = vec!["Helvetica".into(), "Menlo".into(), "Arial".into()];
         }
+        let initial_font_ix = design
+            .blocks
+            .first()
+            .and_then(|b| match &b.kind {
+                BlockKind::Text { font_family, .. } => {
+                    fonts.iter().position(|f| f == font_family)
+                }
+                _ => None,
+            })
+            .map(IndexPath::new);
+        let font_select_state = cx.new(|cx| {
+            SelectState::new(SearchableVec::new(fonts.clone()), initial_font_ix, window, cx)
+                .searchable(true)
+        });
 
         let mut renderer = StripRenderer::new();
         let dev = default_e720bt_device_info();
@@ -210,7 +277,6 @@ impl LabelAppView {
             .render(&design, &dev)
             .expect("initial strip render");
 
-        let printer_service = PrinterService::spawn();
         let events_rx = printer_service.events_rx.clone();
 
         let initial_len = rendered.length_mm;
@@ -229,17 +295,17 @@ impl LabelAppView {
             batch_preview_index: 0,
 
             selected_block_id,
+            block_focus_handles: Rc::new(std::cell::RefCell::new(HashMap::new())),
             sidebar_tab: SidebarTab::Blocks,
             left_sidebar_width: px(248.),
             right_sidebar_width: px(280.),
             main_split_bounds: Rc::new(Cell::new(Bounds::default())),
             folders: TweakFolders::default(),
-            available_fonts: fonts,
             text_area_state: text_area_state.clone(),
             code_value_state: code_value_state.clone(),
             code_caption_state: code_caption_state.clone(),
             batch_list_state: batch_list_state.clone(),
-            font_search_state: font_search_state.clone(),
+            font_select_state: font_select_state.clone(),
             syncing_inputs: false,
             renderer,
             rendered,
@@ -307,17 +373,25 @@ impl LabelAppView {
                 }
             },
         );
-        let sub_font_search = cx.subscribe_in(&font_search_state, window, |_, _, event, _, cx| {
-            if matches!(event, InputEvent::Change) {
-                cx.notify();
-            }
-        });
+        let sub_font_select = cx.subscribe_in(
+            &font_select_state,
+            window,
+            |this, _, event: &SelectEvent<SearchableVec<String>>, window, cx| {
+                if let SelectEvent::Confirm(Some(chosen)) = event
+                    && !this.syncing_inputs
+                {
+                    let chosen = chosen.clone();
+                    perform_haptic(HapticPattern::Alignment);
+                    this.update_selected_text(|s| *s.font_family = chosen, window, cx);
+                }
+            },
+        );
         view._subscriptions
-            .extend([sub_text, sub_batch, sub_font_search]);
+            .extend([sub_text, sub_batch, sub_font_select]);
 
         view.sync_inputs_from_selection(window, cx);
         view.rebuild_preview(window, cx);
-        view.focus_handle.focus(window, cx);
+        view.focus_primary_editor(window, cx);
         view.sync_window_title(window);
         view.sync_menus(cx);
 
@@ -660,9 +734,16 @@ impl LabelAppView {
         };
         self.syncing_inputs = true;
         match blk.kind {
-            labelapp_core::BlockKind::Text { content, .. } => {
+            labelapp_core::BlockKind::Text {
+                content,
+                font_family,
+                ..
+            } => {
                 self.text_area_state.update(cx, |state, cx| {
                     state.set_value(placeholder_content(content), window, cx);
+                });
+                self.font_select_state.update(cx, |state, cx| {
+                    state.set_selected_value(&font_family, window, cx);
                 });
             }
             labelapp_core::BlockKind::QrCode { data, caption, .. }
@@ -897,7 +978,7 @@ impl LabelAppView {
         match self.printer_service.print_jobs(
             jobs,
             self.design.print.chain_print,
-            self.design.print.precut,
+            self.design.print.effective_precut(),
             target,
         ) {
             Ok(cancellation) => {
@@ -906,6 +987,7 @@ impl LabelAppView {
                     &printer.model_name,
                     cancellation,
                 ));
+                perform_haptic(HapticPattern::Generic);
                 self.status_message = format!("Queued {total} label(s)…");
                 self.push_log(format!("Queued {total} label(s) to {}", printer.model_name));
                 cx.notify();
@@ -987,6 +1069,7 @@ impl LabelAppView {
                 };
                 self.status_message = msg.clone();
                 self.push_log(msg.clone());
+                perform_haptic(HapticPattern::Alignment);
                 window.push_notification(
                     Notification::new()
                         .title("Print Complete")
@@ -1004,6 +1087,7 @@ impl LabelAppView {
                 if !self.is_printing() {
                     self.status_message = "Feed & cut completed".to_string();
                 }
+                perform_haptic(HapticPattern::Generic);
                 window.push_notification(
                     Notification::new()
                         .title("Feed & Cut")
@@ -1075,6 +1159,7 @@ impl LabelAppView {
                         match this.store.save_template(&this.design) {
                             Ok(saved) => {
                                 this.templates = this.store.list_templates().unwrap_or_default();
+                                perform_haptic(HapticPattern::Generic);
                                 window.push_notification(
                                     Notification::new()
                                         .title("Template Saved")
@@ -1147,6 +1232,7 @@ impl LabelAppView {
             show_batch: self.config.show_right_inspector && self.folders.batch_mode,
             zoom: self.zoom,
             pixel_grid: self.pixel_grid,
+            haptic_feedback: self.config.haptic_feedback,
         }
     }
 
@@ -1158,8 +1244,337 @@ impl LabelAppView {
         window.set_window_title(&format!("{} — LabelApp", self.design.name));
     }
 
+    pub fn block_focus_handle(&self, id: u64, cx: &App) -> FocusHandle {
+        self.block_focus_handles
+            .borrow_mut()
+            .entry(id)
+            .or_insert_with(|| cx.focus_handle())
+            .clone()
+    }
+
+    pub fn focus_primary_editor(&mut self, window: &mut Window, cx: &mut Context<Self>) {
+        if !self.config.show_right_inspector {
+            self.config.show_right_inspector = true;
+            let _ = self.store.save_config(&self.config);
+            self.sync_menus(cx);
+        }
+        self.folders.block = true;
+        match self.selected_block().map(|b| &b.kind) {
+            Some(BlockKind::Text { .. }) => {
+                self.text_area_state.update(cx, |state, cx| {
+                    state.focus(window, cx);
+                });
+            }
+            Some(BlockKind::QrCode { .. } | BlockKind::Barcode { .. }) => {
+                self.code_value_state.update(cx, |state, cx| {
+                    state.focus(window, cx);
+                });
+            }
+            _ => {
+                self.focus_handle.focus(window, cx);
+            }
+        }
+        cx.notify();
+    }
+
+    pub fn focus_blocks_list(&mut self, window: &mut Window, cx: &mut Context<Self>) {
+        self.sidebar_tab = SidebarTab::Blocks;
+        if !self.config.show_left_sidebar {
+            self.config.show_left_sidebar = true;
+            let _ = self.store.save_config(&self.config);
+            self.sync_menus(cx);
+        }
+        let handle = self.block_focus_handle(self.selected_block_id, cx);
+        cx.notify();
+        window.defer(cx, move |window, cx| {
+            handle.focus(window, cx);
+        });
+    }
+
+    pub fn open_font_picker(&mut self, window: &mut Window, cx: &mut Context<Self>) {
+        let is_text = matches!(
+            self.selected_block().map(|b| &b.kind),
+            Some(BlockKind::Text { .. })
+        );
+        if !is_text {
+            if let Some(first_text_id) = self
+                .design
+                .blocks
+                .iter()
+                .find(|b| matches!(b.kind, BlockKind::Text { .. }))
+                .map(|b| b.id)
+            {
+                self.select_block(first_text_id, window, cx);
+            } else {
+                window.push_notification(
+                    Notification::new()
+                        .title("No Text Block")
+                        .message("Add a Text block (⌘⌥1) before choosing a font.")
+                        .with_type(NotificationType::Info),
+                    cx,
+                );
+                return;
+            }
+        }
+        if !self.config.show_right_inspector {
+            self.config.show_right_inspector = true;
+            let _ = self.store.save_config(&self.config);
+            self.sync_menus(cx);
+        }
+        self.folders.block = true;
+        cx.notify();
+
+        let font_select = self.font_select_state.clone();
+        window.defer(cx, move |window, cx| {
+            let trigger_focus = font_select.read(cx).focus_handle(cx);
+            trigger_focus.focus(window, cx);
+            window.dispatch_action(Box::new(gpui_kit::base::actions::SelectDown), cx);
+        });
+    }
+
+    pub fn add_block_and_focus(
+        &mut self,
+        kind: BlockKind,
+        window: &mut Window,
+        cx: &mut Context<Self>,
+    ) {
+        perform_haptic(HapticPattern::Generic);
+        self.add_block(kind, window, cx);
+        self.focus_primary_editor(window, cx);
+        match self.selected_block().map(|b| &b.kind) {
+            Some(BlockKind::Text { .. }) => {
+                self.text_area_state.update(cx, |state, cx| {
+                    state.select_all(window, cx);
+                });
+            }
+            Some(BlockKind::QrCode { .. } | BlockKind::Barcode { .. }) => {
+                self.code_value_state.update(cx, |state, cx| {
+                    state.select_all(window, cx);
+                });
+            }
+            _ => {}
+        }
+    }
+
+    pub fn step_selected_block(
+        &mut self,
+        delta: isize,
+        focus_editor: bool,
+        window: &mut Window,
+        cx: &mut Context<Self>,
+    ) {
+        let len = self.design.blocks.len();
+        if len <= 1 {
+            return;
+        }
+        let current_idx = self
+            .design
+            .blocks
+            .iter()
+            .position(|b| b.id == self.selected_block_id)
+            .unwrap_or(0);
+        let next_idx = (current_idx as isize + delta).rem_euclid(len as isize) as usize;
+        if let Some(next_id) = self.design.blocks.get(next_idx).map(|b| b.id) {
+            perform_haptic(HapticPattern::LevelChange);
+            self.select_block(next_id, window, cx);
+            if focus_editor {
+                self.focus_primary_editor(window, cx);
+            }
+        }
+    }
+
+    pub fn move_selected_block(
+        &mut self,
+        delta: isize,
+        window: &mut Window,
+        cx: &mut Context<Self>,
+    ) {
+        if let Some(index) = self
+            .design
+            .blocks
+            .iter()
+            .position(|b| b.id == self.selected_block_id)
+        {
+            let target = index as isize + delta;
+            if target >= 0 && (target as usize) < self.design.blocks.len() {
+                perform_haptic(HapticPattern::Alignment);
+                self.move_block(index, delta, window, cx);
+            }
+        }
+    }
+
+    pub fn toggle_selected_block_enabled(
+        &mut self,
+        window: &mut Window,
+        cx: &mut Context<Self>,
+    ) {
+        perform_haptic(HapticPattern::Generic);
+        self.toggle_block_enabled(self.selected_block_id, window, cx);
+    }
+
+    pub fn remove_selected_block(&mut self, window: &mut Window, cx: &mut Context<Self>) {
+        if self.design.blocks.len() > 1 {
+            perform_haptic(HapticPattern::Generic);
+            self.remove_block(self.selected_block_id, window, cx);
+        }
+    }
+
+    pub fn cycle_text_align(&mut self, window: &mut Window, cx: &mut Context<Self>) {
+        if matches!(
+            self.selected_block().map(|b| &b.kind),
+            Some(BlockKind::Text { .. })
+        ) {
+            perform_haptic(HapticPattern::Alignment);
+            self.update_selected_text(
+                |s| {
+                    *s.align = match *s.align {
+                        BlockTextAlign::Left => BlockTextAlign::Center,
+                        BlockTextAlign::Center => BlockTextAlign::Right,
+                        BlockTextAlign::Right => BlockTextAlign::Left,
+                    };
+                },
+                window,
+                cx,
+            );
+        }
+    }
+
+    pub fn toggle_block_invert(&mut self, window: &mut Window, cx: &mut Context<Self>) {
+        match self.selected_block().map(|b| &b.kind) {
+            Some(BlockKind::Text { .. }) => {
+                perform_haptic(HapticPattern::Generic);
+                self.update_selected_text(|s| *s.invert = !*s.invert, window, cx);
+            }
+            Some(BlockKind::Image { auto_invert, .. }) => {
+                let next = !*auto_invert;
+                perform_haptic(HapticPattern::Generic);
+                self.update_selected_image(None, Some(next), None, window, cx);
+            }
+            _ => {}
+        }
+    }
+
+    pub fn toggle_block_center_or_cut(
+        &mut self,
+        window: &mut Window,
+        cx: &mut Context<Self>,
+    ) {
+        match self.selected_block().map(|b| &b.kind) {
+            Some(BlockKind::Text { .. }) => {
+                perform_haptic(HapticPattern::Generic);
+                self.update_selected_text(
+                    |s| *s.center_vertically = !*s.center_vertically,
+                    window,
+                    cx,
+                );
+            }
+            Some(BlockKind::Spacer { cut_mark, .. }) => {
+                let next = !*cut_mark;
+                perform_haptic(HapticPattern::Generic);
+                self.update_selected_spacer(None, Some(next), window, cx);
+            }
+            _ => {}
+        }
+    }
+
+    pub fn step_font_size(&mut self, delta: f32, window: &mut Window, cx: &mut Context<Self>) {
+        if matches!(
+            self.selected_block().map(|b| &b.kind),
+            Some(BlockKind::Text { .. })
+        ) {
+            perform_haptic(HapticPattern::LevelChange);
+            self.update_selected_text(
+                |s| {
+                    let current = s.font_size_px.unwrap_or(24.0);
+                    *s.font_size_px = Some((current + delta).clamp(10.0, 96.0));
+                },
+                window,
+                cx,
+            );
+        }
+    }
+
+    pub fn step_batch_preview(&mut self, delta: isize, window: &mut Window, cx: &mut Context<Self>) {
+        let total = self.batch_labels.len();
+        if total <= 1 {
+            return;
+        }
+        let target = self.batch_preview_index as isize + delta;
+        if target >= 0 && (target as usize) < total {
+            self.batch_preview_index = target as usize;
+            perform_haptic(HapticPattern::LevelChange);
+            self.rebuild_preview(window, cx);
+        }
+    }
+
+    pub fn cycle_tape_width(&mut self, window: &mut Window, cx: &mut Context<Self>) {
+        if self.printer.is_some() {
+            window.push_notification(
+                Notification::new()
+                    .title("USB Cassette Locked")
+                    .message("Tape width is read from the connected printer cassette.")
+                    .with_type(NotificationType::Info),
+                cx,
+            );
+            return;
+        }
+        let widths = TapeSpec::supported_widths_mm();
+        let idx = widths
+            .iter()
+            .position(|&w| w == self.design.tape.width_mm)
+            .unwrap_or(0);
+        let next = widths[(idx + 1) % widths.len()];
+        perform_haptic(HapticPattern::Alignment);
+        self.set_tape_width(next, window, cx);
+    }
+
+    pub fn set_haptic_feedback(&mut self, enabled: bool, cx: &mut Context<Self>) {
+        self.config.haptic_feedback = enabled;
+        set_haptics_enabled(enabled);
+        let _ = self.store.save_config(&self.config);
+        self.sync_menus(cx);
+        cx.notify();
+    }
+
+    pub fn toggle_haptic_feedback(&mut self, cx: &mut Context<Self>) {
+        let next = !self.config.haptic_feedback;
+        self.set_haptic_feedback(next, cx);
+        if next {
+            perform_haptic(HapticPattern::Alignment);
+        }
+    }
+
+    pub fn zoom_in(&mut self, cx: &mut Context<Self>) {
+        let next = self.zoom.zoom_in();
+        if next != self.zoom {
+            perform_haptic(HapticPattern::LevelChange);
+            self.set_zoom(next, cx);
+        }
+    }
+
+    pub fn zoom_out(&mut self, cx: &mut Context<Self>) {
+        let next = self.zoom.zoom_out();
+        if next != self.zoom {
+            perform_haptic(HapticPattern::LevelChange);
+            self.set_zoom(next, cx);
+        }
+    }
+
+    pub fn toggle_force_zoom(&mut self, cx: &mut Context<Self>) {
+        let next = match self.zoom {
+            PreviewZoom::Fit => PreviewZoom::Scale200,
+            _ => PreviewZoom::Fit,
+        };
+        self.set_zoom(next, cx);
+    }
+
     pub fn new_design(&mut self, window: &mut Window, cx: &mut Context<Self>) {
+        perform_haptic(HapticPattern::Generic);
         self.restore_design(LabelDesign::default(), window, cx);
+        self.focus_primary_editor(window, cx);
+        self.text_area_state.update(cx, |state, cx| {
+            state.select_all(window, cx);
+        });
     }
 
     pub fn open_template_file(&mut self, window: &mut Window, cx: &mut Context<Self>) {
@@ -1209,12 +1624,8 @@ impl LabelAppView {
             return;
         };
 
-        let composite = composite_tape_preview(&self.rendered, preview_design.tape, false);
-        let mut rgba = composite.bgra;
-        for pixel in rgba.as_chunks_mut::<4>().0 {
-            pixel.swap(0, 2);
-        }
-        let result = image::RgbaImage::from_raw(composite.width, composite.height, rgba)
+        let result = composite_tape_preview(&self.rendered, preview_design.tape, false)
+            .into_rgba()
             .ok_or_else(|| "Invalid preview buffer dimensions".to_string())
             .and_then(|img| img.save(&path).map_err(|err| err.to_string()));
 
@@ -1267,51 +1678,56 @@ impl LabelAppView {
             return;
         }
         const SHORTCUTS: &[(&str, &str)] = &[
-            ("⌘N", "New Label"),
-            ("⌘O", "Open Template…"),
-            ("⇧⌘L", "Browse Library"),
-            ("⌘S", "Save Template…"),
-            ("⌘E", "Export PNG…"),
+            ("⌘⇧P", "Command Palette (all actions & templates)"),
+            ("⌘T", "Pick Font (type to search, ↑↓, ⏎)"),
+            ("⌘⇧E / Tab", "Focus Content Editor / Next Control"),
+            ("⌘⇧B", "Focus Blocks List (↑↓ select, ⌥↑↓ reorder)"),
+            ("⌘⌥1..5", "Add Text / QR / Barcode / Image / Spacer"),
+            ("⌘⌥[ / ⌘⌥]", "Select Previous / Next Block"),
+            ("⌃⌘↑ / ⌃⌘↓", "Move Selected Block Earlier / Later"),
+            ("⌘⇧H / ⌘⇧⌫", "Toggle Visibility / Remove Selected Block"),
+            ("⌘⇧A / ⌘⇧I / ⌘⇧C", "Cycle Align / Invert Ink / Center V"),
+            ("⌘⌥= / ⌘⌥- / ⌘⌥0", "Font Size +2px / -2px / Auto-fit"),
+            ("⌘N / ⌘S / ⌘O / ⌘E", "New / Save / Open / Export PNG"),
             ("⌘P / ⌘⏎", "Print / Cancel Print"),
-            ("⌘R", "Refresh USB Printer"),
-            ("⌘K", "Feed & Cut Tape"),
-            ("⌘\\", "Toggle Left Sidebar"),
-            ("⇧⌘\\", "Toggle Right Sidebar"),
-            ("⌘B", "Toggle Batch Panel"),
-            ("⌘0 / ⌘1 / ⌘2 / ⌘3", "Preview Zoom (Fit / 1× / 2× / 3×)"),
-            ("⌘'", "Toggle Pixel Grid"),
-            ("⌃⌘F", "Toggle Full Screen"),
-            ("⌘W / ⌘M / ⌘H / ⌘Q", "Close / Minimize / Hide / Quit"),
+            ("⌘B / ⌘⇧[ / ⌘⇧]", "Toggle Batch / Prev & Next Batch Label"),
+            ("⌘0..3 / ⌘= / ⌘-", "Zoom Fit, 1×..3× / Zoom In & Out"),
+            ("⌘' / ⌘⇧T", "Pixel Grid / Cycle Tape Width"),
+            ("⌘\\ / ⇧⌘\\ / ⇧⌘L", "Sidebars / Browse Library"),
+            ("⌘R / ⌘K / ⌘,", "Refresh USB / Feed & Cut / Settings"),
+            ("Trackpad Pinch", "Smooth Zoom with Haptic Detents"),
+            ("Trackpad Swipe ←→", "Flip Batch Labels (at Fit Zoom)"),
+            ("Force Click Stage", "Toggle Fit ↔ 2× Inspection Zoom"),
+            ("Force Click Block", "Toggle Block Visibility"),
         ];
         window.open_alert_dialog(cx, |dialog, _, cx| {
             let theme = cx.theme().clone();
             dialog
-                .title("Keyboard Shortcuts")
-                .width(px(460.))
+                .title("Keyboard Shortcuts & Trackpad Gestures")
+                .width(px(520.))
                 .close_button(true)
-                .child(v_flex().gap_1().children(SHORTCUTS.iter().map(|(keys, desc)| {
-                    h_flex()
-                        .justify_between()
-                        .items_center()
-                        .py_0p5()
-                        .child(
-                            div()
-                                .text_xs()
-                                .text_color(theme.foreground)
-                                .child(*desc),
-                        )
-                        .child(
-                            div()
-                                .text_xs()
-                                .font_family(theme.mono_font_family.clone())
-                                .text_color(theme.muted_foreground)
-                                .child(*keys),
-                        )
-                })))
+                .child(
+                    v_flex()
+                        .gap_1()
+                        .children(SHORTCUTS.iter().map(|(keys, desc)| {
+                            h_flex()
+                                .justify_between()
+                                .items_center()
+                                .py_0p5()
+                                .child(div().text_xs().text_color(theme.foreground).child(*desc))
+                                .child(
+                                    div()
+                                        .text_xs()
+                                        .font_family(theme.mono_font_family.clone())
+                                        .text_color(theme.muted_foreground)
+                                        .child(*keys),
+                                )
+                        })),
+                )
         });
     }
 
-    fn show_library(&mut self, cx: &mut Context<Self>) {
+    pub(crate) fn show_library(&mut self, cx: &mut Context<Self>) {
         self.sidebar_tab = SidebarTab::Library;
         if !self.config.show_left_sidebar {
             self.config.show_left_sidebar = true;
@@ -1321,26 +1737,26 @@ impl LabelAppView {
         cx.notify();
     }
 
-    fn set_zoom(&mut self, zoom: PreviewZoom, cx: &mut Context<Self>) {
+    pub(crate) fn set_zoom(&mut self, zoom: PreviewZoom, cx: &mut Context<Self>) {
         self.zoom = zoom;
         self.sync_menus(cx);
         cx.notify();
     }
 
-    fn toggle_pixel_grid(&mut self, window: &mut Window, cx: &mut Context<Self>) {
+    pub(crate) fn toggle_pixel_grid(&mut self, window: &mut Window, cx: &mut Context<Self>) {
         self.pixel_grid = !self.pixel_grid;
         self.sync_menus(cx);
         self.rebuild_preview(window, cx);
     }
 
-    fn toggle_sidebar(&mut self, cx: &mut Context<Self>) {
+    pub(crate) fn toggle_sidebar(&mut self, cx: &mut Context<Self>) {
         self.config.show_left_sidebar = !self.config.show_left_sidebar;
         let _ = self.store.save_config(&self.config);
         self.sync_menus(cx);
         cx.notify();
     }
 
-    fn toggle_batch(&mut self, cx: &mut Context<Self>) {
+    pub(crate) fn toggle_batch(&mut self, cx: &mut Context<Self>) {
         self.folders.batch_mode = !self.folders.batch_mode;
         if self.folders.batch_mode && !self.config.show_right_inspector {
             self.config.show_right_inspector = true;
@@ -1350,7 +1766,7 @@ impl LabelAppView {
         cx.notify();
     }
 
-    fn toggle_inspector(&mut self, cx: &mut Context<Self>) {
+    pub(crate) fn toggle_inspector(&mut self, cx: &mut Context<Self>) {
         self.config.show_right_inspector = !self.config.show_right_inspector;
         let _ = self.store.save_config(&self.config);
         self.sync_menus(cx);
@@ -1376,7 +1792,7 @@ impl Render for LabelAppView {
             .items_center()
             .child(
                 div()
-                    .text_size(px(10.5))
+                    .text_size(ui_text_size(10.5))
                     .font_family(tokens.mono_font.clone())
                     .text_color(tokens.muted)
                     .child(format!(
@@ -1401,7 +1817,7 @@ impl Render for LabelAppView {
                                 .flex()
                                 .items_center()
                                 .justify_center()
-                                .text_size(px(11.))
+                                .text_size(ui_text_size(11.))
                                 .text_color(if prev_ok {
                                     tokens.text
                                 } else {
@@ -1423,7 +1839,7 @@ impl Render for LabelAppView {
                         )
                         .child(
                             div()
-                                .text_size(px(10.))
+                                .text_size(ui_text_size(10.))
                                 .font_family(tokens.mono_font.clone())
                                 .text_color(tokens.text)
                                 .child(format!("{} / {}", batch_index + 1, batch_total)),
@@ -1437,7 +1853,7 @@ impl Render for LabelAppView {
                                 .flex()
                                 .items_center()
                                 .justify_center()
-                                .text_size(px(11.))
+                                .text_size(ui_text_size(11.))
                                 .text_color(if next_ok {
                                     tokens.text
                                 } else {
@@ -1486,7 +1902,7 @@ impl Render for LabelAppView {
                                 .flex()
                                 .items_center()
                                 .justify_center()
-                                .text_size(px(10.))
+                                .text_size(ui_text_size(10.))
                                 .font_weight(if active {
                                     FontWeight::SEMIBOLD
                                 } else {
@@ -1503,11 +1919,29 @@ impl Render for LabelAppView {
                                     window.prevent_default();
                                 })
                                 .on_click(cx.listener(move |this, _, _, cx| {
+                                    perform_haptic(HapticPattern::LevelChange);
                                     this.set_zoom(z, cx);
                                 }))
                                 .child(z.label())
                         }),
                     )
+                    .when(matches!(self.zoom, PreviewZoom::Custom(_)), |this| {
+                        this.child(
+                            div()
+                                .px(px(6.))
+                                .h(px(22.))
+                                .rounded(px(4.))
+                                .bg(tokens.accent)
+                                .text_color(tokens.accent_fg)
+                                .flex()
+                                .items_center()
+                                .justify_center()
+                                .text_size(ui_text_size(10.))
+                                .font_family(tokens.mono_font.clone())
+                                .font_weight(FontWeight::SEMIBOLD)
+                                .child(self.zoom.label()),
+                        )
+                    })
                     .child(
                         div()
                             .id("tb-toggle-pixel-grid")
@@ -1519,7 +1953,7 @@ impl Render for LabelAppView {
                             .flex()
                             .items_center()
                             .justify_center()
-                            .text_size(px(11.))
+                            .text_size(ui_text_size(11.))
                             .when(self.pixel_grid, |this| {
                                 this.bg(tokens.accent).text_color(tokens.accent_fg)
                             })
@@ -1576,7 +2010,7 @@ impl Render for LabelAppView {
                         .child(
                             div()
                                 .min_w_0()
-                                .text_size(px(13.))
+                                .text_size(ui_text_size(13.))
                                 .font_weight(FontWeight::SEMIBOLD)
                                 .text_color(tokens.text)
                                 .truncate()
@@ -1694,7 +2128,16 @@ impl Render for LabelAppView {
             self.zoom,
             self.rendered.warnings.clone(),
         )
-        .filmstrip(filmstrip);
+        .filmstrip(filmstrip)
+        .on_zoom_change(cx.listener_fn(|this, next_zoom, _, cx| {
+            this.set_zoom(next_zoom, cx);
+        }))
+        .on_batch_step(cx.listener_fn(|this, delta, w, cx| {
+            this.step_batch_preview(delta, w, cx);
+        }))
+        .on_force_press(cx.listener_fn0(|this, _, cx| {
+            this.toggle_force_zoom(cx);
+        }));
 
         let split_bounds_prepaint = self.main_split_bounds.clone();
         let split_bounds_drag = self.main_split_bounds.clone();
@@ -1721,8 +2164,8 @@ impl Render for LabelAppView {
                             }
                         }
                         DragSidebar::Right => {
-                            let next = (bounds.right() - event.event.position.x)
-                                .clamp(px(240.), px(380.));
+                            let next =
+                                (bounds.right() - event.event.position.x).clamp(px(240.), px(380.));
                             if this.right_sidebar_width != next {
                                 this.right_sidebar_width = next;
                                 cx.notify();
@@ -1739,7 +2182,7 @@ impl Render for LabelAppView {
                     .h_full()
                     .flex_shrink_0()
                     .relative()
-                    .child(render_sidebar(self, cx))
+                    .child(render_sidebar(self, window, cx))
                     .child(
                         resize_handle("left-sidebar-resize", Axis::Horizontal)
                             .inside(HandleEdge::Trailing)
@@ -1801,14 +2244,14 @@ impl Render for LabelAppView {
                     .child(div().size(px(6.)).rounded_full().bg(sb_dot_color))
                     .child(
                         div()
-                            .text_size(px(10.5))
+                            .text_size(ui_text_size(10.5))
                             .text_color(tokens.muted)
                             .child(self.status_message.clone()),
                     ),
             )
             .child(
                 div()
-                    .text_size(px(10.5))
+                    .text_size(ui_text_size(10.5))
                     .font_family(tokens.mono_font.clone())
                     .text_color(tokens.text)
                     .child(format!(
@@ -1822,10 +2265,10 @@ impl Render for LabelAppView {
             )
             .right(
                 div()
-                    .text_size(px(10.))
+                    .text_size(ui_text_size(10.))
                     .font_family(tokens.mono_font.clone())
                     .text_color(tokens.muted)
-                    .child("⌘P Print · ⌘S Save · ⌘B Batch · ⌘R USB"),
+                    .child("⌘⇧P Commands · ⌘T Font · ⌘P Print · ⌘/ Shortcuts"),
             );
 
         v_flex()
@@ -1872,8 +2315,90 @@ impl Render for LabelAppView {
             .on_action(cx.listener(|this, _: &Zoom300, _, cx| {
                 this.set_zoom(PreviewZoom::Scale300, cx);
             }))
+            .on_action(cx.listener(|this, _: &ZoomIn, _, cx| {
+                this.zoom_in(cx);
+            }))
+            .on_action(cx.listener(|this, _: &ZoomOut, _, cx| {
+                this.zoom_out(cx);
+            }))
             .on_action(cx.listener(|this, _: &TogglePixelGrid, w, cx| {
                 this.toggle_pixel_grid(w, cx);
+            }))
+            .on_action(cx.listener(|_, _: &OpenCommandPalette, w, cx| {
+                open_command_palette(w, cx);
+            }))
+            .on_action(cx.listener(|this, _: &PickFont, w, cx| {
+                this.open_font_picker(w, cx);
+            }))
+            .on_action(cx.listener(|this, _: &FocusEditor, w, cx| {
+                this.focus_primary_editor(w, cx);
+            }))
+            .on_action(cx.listener(|this, _: &FocusBlocks, w, cx| {
+                this.focus_blocks_list(w, cx);
+            }))
+            .on_action(cx.listener(|this, _: &AddTextBlock, w, cx| {
+                this.add_block_and_focus(BlockKind::default_text(), w, cx);
+            }))
+            .on_action(cx.listener(|this, _: &AddQrBlock, w, cx| {
+                this.add_block_and_focus(BlockKind::default_qr(), w, cx);
+            }))
+            .on_action(cx.listener(|this, _: &AddBarcodeBlock, w, cx| {
+                this.add_block_and_focus(BlockKind::default_barcode(), w, cx);
+            }))
+            .on_action(cx.listener(|this, _: &AddImageBlock, w, cx| {
+                this.add_block_and_focus(BlockKind::default_image(), w, cx);
+            }))
+            .on_action(cx.listener(|this, _: &AddSpacerBlock, w, cx| {
+                this.add_block_and_focus(BlockKind::default_spacer(), w, cx);
+            }))
+            .on_action(cx.listener(|this, _: &SelectPrevBlock, w, cx| {
+                this.step_selected_block(-1, false, w, cx);
+            }))
+            .on_action(cx.listener(|this, _: &SelectNextBlock, w, cx| {
+                this.step_selected_block(1, false, w, cx);
+            }))
+            .on_action(cx.listener(|this, _: &MoveBlockEarlier, w, cx| {
+                this.move_selected_block(-1, w, cx);
+            }))
+            .on_action(cx.listener(|this, _: &MoveBlockLater, w, cx| {
+                this.move_selected_block(1, w, cx);
+            }))
+            .on_action(cx.listener(|this, _: &ToggleBlockEnabled, w, cx| {
+                this.toggle_selected_block_enabled(w, cx);
+            }))
+            .on_action(cx.listener(|this, _: &DeleteBlock, w, cx| {
+                this.remove_selected_block(w, cx);
+            }))
+            .on_action(cx.listener(|this, _: &CycleTextAlign, w, cx| {
+                this.cycle_text_align(w, cx);
+            }))
+            .on_action(cx.listener(|this, _: &ToggleTextInvert, w, cx| {
+                this.toggle_block_invert(w, cx);
+            }))
+            .on_action(cx.listener(|this, _: &ToggleCenterVertically, w, cx| {
+                this.toggle_block_center_or_cut(w, cx);
+            }))
+            .on_action(cx.listener(|this, _: &FontSizeAuto, w, cx| {
+                perform_haptic(HapticPattern::Alignment);
+                this.update_selected_text(|s| *s.font_size_px = None, w, cx);
+            }))
+            .on_action(cx.listener(|this, _: &FontSizeLarger, w, cx| {
+                this.step_font_size(2.0, w, cx);
+            }))
+            .on_action(cx.listener(|this, _: &FontSizeSmaller, w, cx| {
+                this.step_font_size(-2.0, w, cx);
+            }))
+            .on_action(cx.listener(|this, _: &PrevBatchLabel, w, cx| {
+                this.step_batch_preview(-1, w, cx);
+            }))
+            .on_action(cx.listener(|this, _: &NextBatchLabel, w, cx| {
+                this.step_batch_preview(1, w, cx);
+            }))
+            .on_action(cx.listener(|this, _: &CycleTapeWidth, w, cx| {
+                this.cycle_tape_width(w, cx);
+            }))
+            .on_action(cx.listener(|this, _: &ToggleHaptics, _, cx| {
+                this.toggle_haptic_feedback(cx);
             }))
             .child(titlebar)
             .child(div().flex_1().min_h_0().child(main_split))

@@ -36,6 +36,21 @@ scripts/package-macos.sh dmg --version 0.1.0 --app dist/LabelApp.app
 
 See [PACKAGING.md](PACKAGING.md) for release signing, notarization, and Homebrew tap automation details.
 
+## Settings and agent CLI
+
+Open **LabelApp → Settings…** (`⌘,`) to change the interface font and size without changing printed labels. The **Agent CLI** page has copyable starter commands for Claude Code, Codex, pi, Antigravity, and Zed. The Zed command puts the prompt on your clipboard for the Agent Panel; the other commands pass it to the agent directly.
+
+The Homebrew cask links the `labelapp` CLI. For a manual install, use `/Applications/LabelApp.app/Contents/MacOS/labelapp`. From source, run `cargo run -p labelapp -- --help`, or use the path to your built binary (such as `./target/debug/labelapp`).
+
+```sh
+labelapp --help
+labelapp templates
+labelapp render --text 'Rack A / Switch 1' --tape-width 12 --output rack-a.png
+labelapp print --text 'Rack A / Switch 1' --tape-width 12
+```
+
+`render` and `print` also accept `--template FILE` instead of `--text`. `templates` lists saved templates and their TOML paths as JSON. `render` needs no printer and won’t overwrite an existing PNG. `print` uses physical tape and requires a Brother P-Touch USB printer with a matching cassette.
+
 ## License
 
 GPL-3.0-or-later

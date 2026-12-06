@@ -1,11 +1,15 @@
-use crate::theme::AppTokens;
+use crate::haptics::{HapticPattern, perform_haptic};
+use crate::theme::{AppTokens, ui_text_size};
 use gpui_kit::assets::IconName;
 use gpui_kit::component::{ActiveTheme as _, h_flex, v_flex};
 use gpui_kit::prelude::FluentBuilder as _;
 use gpui_kit::*;
 use labelapp_core::{BlockKind, LabelBlock};
+use std::cell::Cell;
+use std::rc::Rc;
 
-type ClickHandler = Box<dyn Fn(&ClickEvent, &mut Window, &mut App) + 'static>;
+type ClickHandler = Rc<dyn Fn(&ClickEvent, &mut Window, &mut App) + 'static>;
+type StepHandler = Rc<dyn Fn(isize, &mut Window, &mut App) + 'static>;
 
 /// One ordered strip block row inside the left Blocks list (`46px` tall).
 #[derive(IntoElement)]
@@ -20,6 +24,8 @@ pub struct BlockListRow {
     on_move_down: ClickHandler,
     on_toggle_enabled: ClickHandler,
     on_delete: ClickHandler,
+    on_step_focus: Option<StepHandler>,
+    focus_handle: Option<FocusHandle>,
 }
 
 impl BlockListRow {
@@ -41,12 +47,27 @@ impl BlockListRow {
             total,
             block,
             selected,
-            on_select: Box::new(on_select),
-            on_move_up: Box::new(on_move_up),
-            on_move_down: Box::new(on_move_down),
-            on_toggle_enabled: Box::new(on_toggle_enabled),
-            on_delete: Box::new(on_delete),
+            on_select: Rc::new(on_select),
+            on_move_up: Rc::new(on_move_up),
+            on_move_down: Rc::new(on_move_down),
+            on_toggle_enabled: Rc::new(on_toggle_enabled),
+            on_delete: Rc::new(on_delete),
+            on_step_focus: None,
+            focus_handle: None,
         }
+    }
+
+    pub fn focus_handle(mut self, handle: FocusHandle) -> Self {
+        self.focus_handle = Some(handle);
+        self
+    }
+
+    pub fn on_step_focus(
+        mut self,
+        handler: impl Fn(isize, &mut Window, &mut App) + 'static,
+    ) -> Self {
+        self.on_step_focus = Some(Rc::new(handler));
+        self
     }
 }
 
@@ -113,8 +134,29 @@ fn block_summary(kind: &BlockKind) -> String {
 }
 
 impl RenderOnce for BlockListRow {
-    fn render(self, _: &mut Window, cx: &mut App) -> impl IntoElement {
+    fn render(self, window: &mut Window, cx: &mut App) -> impl IntoElement {
         let tokens = AppTokens::from_theme(cx.theme());
+        let focus_handle = match self.focus_handle {
+            Some(handle) => handle,
+            None => window
+                .use_keyed_state(
+                    ElementId::NamedInteger("block-row-focus".into(), self.block.id),
+                    cx,
+                    |_, cx| cx.focus_handle(),
+                )
+                .read(cx)
+                .clone(),
+        };
+        let force_state = window
+            .use_keyed_state(
+                ElementId::NamedInteger("block-row-force".into(), self.block.id),
+                cx,
+                |_, _| Rc::new(Cell::new(false)),
+            )
+            .read(cx)
+            .clone();
+        let is_focused = focus_handle.is_focused(window);
+
         let bg = if self.selected {
             tokens.active_row_bg
         } else {
@@ -126,10 +168,18 @@ impl RenderOnce for BlockListRow {
         let summary = block_summary(&self.block.kind);
         let icon = block_icon(&self.block.kind);
 
+        let on_select = self.on_select;
+        let on_move_up = self.on_move_up;
+        let on_move_down = self.on_move_down;
+        let on_toggle_enabled = self.on_toggle_enabled;
+        let on_delete = self.on_delete;
+        let on_step_focus = self.on_step_focus;
+
         let icon_btn = |btn_id: (&'static str, u64),
                         icon_name: IconName,
                         disabled: bool,
                         tooltip_text: &'static str,
+                        haptic: HapticPattern,
                         handler: ClickHandler| {
             div()
                 .id(btn_id)
@@ -139,7 +189,7 @@ impl RenderOnce for BlockListRow {
                 .flex()
                 .items_center()
                 .justify_center()
-                .text_size(px(10.5))
+                .text_size(ui_text_size(10.5))
                 .text_color(if disabled {
                     tokens.muted.alpha(0.35)
                 } else {
@@ -152,13 +202,26 @@ impl RenderOnce for BlockListRow {
                             gpui_kit::component::tooltip::Tooltip::new(tooltip_text)
                                 .build(window, cx)
                         })
-                        .on_click(move |e, w, cx| handler(e, w, cx))
+                        .on_click(move |e, w, cx| {
+                            perform_haptic(haptic);
+                            handler(e, w, cx);
+                        })
                 })
                 .child(icon_name)
         };
 
+        let key_move_up = on_move_up.clone();
+        let key_move_down = on_move_down.clone();
+        let key_toggle = on_toggle_enabled.clone();
+        let force_toggle = on_toggle_enabled.clone();
+        let key_delete = on_delete.clone();
+        let can_up = self.index > 0;
+        let can_down = self.index + 1 < self.total;
+        let can_del = self.total > 1;
+
         h_flex()
             .id(self.id)
+            .track_focus(&focus_handle.tab_stop(true))
             .w_full()
             .h(px(46.))
             .relative()
@@ -168,7 +231,7 @@ impl RenderOnce for BlockListRow {
             .items_center()
             .bg(bg)
             .border_b_1()
-            .border_color(tokens.hairline)
+            .border_color(if is_focused { tokens.accent } else { tokens.hairline })
             .hover(|s| {
                 if self.selected {
                     s
@@ -177,7 +240,63 @@ impl RenderOnce for BlockListRow {
                 }
             })
             .cursor_pointer()
-            .on_click(self.on_select)
+            .on_click(move |e, w, cx| {
+                perform_haptic(HapticPattern::LevelChange);
+                on_select(e, w, cx);
+            })
+            .on_key_down(move |event, w, cx| {
+                let mods = event.keystroke.modifiers;
+                match event.keystroke.key.as_str() {
+                    "up" if mods.alt && !mods.control && !mods.platform => {
+                        if can_up {
+                            cx.stop_propagation();
+                            perform_haptic(HapticPattern::Alignment);
+                            key_move_up(&ClickEvent::default(), w, cx);
+                        }
+                    }
+                    "down" if mods.alt && !mods.control && !mods.platform => {
+                        if can_down {
+                            cx.stop_propagation();
+                            perform_haptic(HapticPattern::Alignment);
+                            key_move_down(&ClickEvent::default(), w, cx);
+                        }
+                    }
+                    "up" if !mods.modified() => {
+                        if let Some(step) = &on_step_focus {
+                            cx.stop_propagation();
+                            perform_haptic(HapticPattern::LevelChange);
+                            step(-1, w, cx);
+                        }
+                    }
+                    "down" if !mods.modified() => {
+                        if let Some(step) = &on_step_focus {
+                            cx.stop_propagation();
+                            perform_haptic(HapticPattern::LevelChange);
+                            step(1, w, cx);
+                        }
+                    }
+                    "v" | "h" if !mods.modified() => {
+                        cx.stop_propagation();
+                        perform_haptic(HapticPattern::Generic);
+                        key_toggle(&ClickEvent::default(), w, cx);
+                    }
+                    "backspace" | "delete" if !mods.modified() && can_del => {
+                        cx.stop_propagation();
+                        perform_haptic(HapticPattern::Generic);
+                        key_delete(&ClickEvent::default(), w, cx);
+                    }
+                    _ => {}
+                }
+            })
+            .on_mouse_pressure(move |event, w, cx| {
+                let is_force = event.stage == PressureStage::Force;
+                let prev = force_state.replace(is_force);
+                if is_force && !prev {
+                    cx.stop_propagation();
+                    perform_haptic(HapticPattern::Alignment);
+                    force_toggle(&ClickEvent::default(), w, cx);
+                }
+            })
             .when(self.selected, |this| {
                 this.child(
                     div()
@@ -196,7 +315,7 @@ impl RenderOnce for BlockListRow {
                     .flex()
                     .items_center()
                     .justify_center()
-                    .text_size(px(14.))
+                    .text_size(ui_text_size(14.))
                     .text_color(if self.selected {
                         tokens.accent
                     } else if enabled {
@@ -217,7 +336,7 @@ impl RenderOnce for BlockListRow {
                             .items_center()
                             .child(
                                 div()
-                                    .text_size(px(11.5))
+                                    .text_size(ui_text_size(11.5))
                                     .font_weight(FontWeight::MEDIUM)
                                     .text_color(if enabled {
                                         tokens.text
@@ -229,7 +348,7 @@ impl RenderOnce for BlockListRow {
                             .when(!enabled, |this| {
                                 this.child(
                                     div()
-                                        .text_size(px(9.5))
+                                        .text_size(ui_text_size(9.5))
                                         .font_family(tokens.mono_font.clone())
                                         .text_color(tokens.muted)
                                         .child("(off)"),
@@ -238,7 +357,7 @@ impl RenderOnce for BlockListRow {
                     )
                     .child(
                         div()
-                            .text_size(px(9.5))
+                            .text_size(ui_text_size(9.5))
                             .font_family(tokens.mono_font.clone())
                             .text_color(tokens.muted)
                             .truncate()
@@ -254,15 +373,17 @@ impl RenderOnce for BlockListRow {
                         ("blk-up", block_id),
                         IconName::ArrowUp,
                         self.index == 0,
-                        "Move Left / Up",
-                        self.on_move_up,
+                        "Move Left / Up (⌥↑)",
+                        HapticPattern::Alignment,
+                        on_move_up,
                     ))
                     .child(icon_btn(
                         ("blk-dn", block_id),
                         IconName::ArrowDown,
                         self.index + 1 >= self.total,
-                        "Move Right / Down",
-                        self.on_move_down,
+                        "Move Right / Down (⌥↓)",
+                        HapticPattern::Alignment,
+                        on_move_down,
                     ))
                     .child(icon_btn(
                         ("blk-vis", block_id),
@@ -272,15 +393,21 @@ impl RenderOnce for BlockListRow {
                             IconName::EyeOff
                         },
                         false,
-                        if enabled { "Hide Block" } else { "Show Block" },
-                        self.on_toggle_enabled,
+                        if enabled {
+                            "Hide Block (V)"
+                        } else {
+                            "Show Block (V)"
+                        },
+                        HapticPattern::Generic,
+                        on_toggle_enabled,
                     ))
                     .child(icon_btn(
                         ("blk-del", block_id),
                         IconName::Close,
                         self.total <= 1,
-                        "Remove Block",
-                        self.on_delete,
+                        "Remove Block (⌫)",
+                        HapticPattern::Generic,
+                        on_delete,
                     )),
             )
     }

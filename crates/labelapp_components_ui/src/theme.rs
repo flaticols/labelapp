@@ -1,5 +1,10 @@
 use gpui_kit::component::theme::{Theme, ThemeRegistry};
-use gpui_kit::{App, Hsla, SharedString, rgb, rgba};
+use gpui_kit::{App, Hsla, Rems, SharedString, rems, rgb, rgba};
+use labelapp_core::storage::DEFAULT_UI_FONT_SIZE;
+
+pub fn ui_text_size(default_px: f32) -> Rems {
+    rems(default_px / f32::from(DEFAULT_UI_FONT_SIZE))
+}
 
 const MONO_DARK_NAME: &str = "Mono Dark";
 const LIGHT_NAME: &str = "Zed One Light";

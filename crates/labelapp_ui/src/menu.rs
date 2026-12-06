@@ -1,7 +1,11 @@
 use crate::app::{
-    ExportPng, FeedAndCut, LabelAppView, PrintLabel, RefreshPrinter, SaveTemplate, ShowLibrary,
-    ToggleBatch, ToggleInspector, TogglePixelGrid, ToggleSidebar, Zoom100, Zoom200, Zoom300,
-    ZoomFit,
+    AddBarcodeBlock, AddImageBlock, AddQrBlock, AddSpacerBlock, AddTextBlock, CycleTapeWidth,
+    CycleTextAlign, DeleteBlock, ExportPng, FeedAndCut, FocusBlocks, FocusEditor, FontSizeAuto,
+    FontSizeLarger, FontSizeSmaller, LabelAppView, MoveBlockEarlier, MoveBlockLater,
+    NextBatchLabel, OpenCommandPalette, PickFont, PrevBatchLabel, PrintLabel, RefreshPrinter,
+    SaveTemplate, SelectNextBlock, SelectPrevBlock, ShowLibrary, ToggleBatch,
+    ToggleBlockEnabled, ToggleCenterVertically, ToggleHaptics, ToggleInspector, TogglePixelGrid,
+    ToggleSidebar, ToggleTextInvert, Zoom100, Zoom200, Zoom300, ZoomFit, ZoomIn, ZoomOut,
 };
 use crate::open_main_window;
 use gpui_kit::component::WindowExt as _;
@@ -15,6 +19,7 @@ gpui_kit::actions!(
     labelapp_menu,
     [
         About,
+        OpenSettings,
         Hide,
         HideOthers,
         ShowAll,
@@ -37,6 +42,7 @@ pub struct MenuState {
     pub show_batch: bool,
     pub zoom: PreviewZoom,
     pub pixel_grid: bool,
+    pub haptic_feedback: bool,
 }
 
 impl Default for MenuState {
@@ -47,6 +53,7 @@ impl Default for MenuState {
             show_batch: false,
             zoom: PreviewZoom::Fit,
             pixel_grid: false,
+            haptic_feedback: true,
         }
     }
 }
@@ -74,6 +81,7 @@ pub fn init(cx: &mut App) {
     // Bind `cmd-p` before `cmd-enter` so macOS displays `⌘P` on File > Print…,
     // while keeping both shortcuts active for printing.
     cx.bind_keys([
+        KeyBinding::new("cmd-,", OpenSettings, None),
         KeyBinding::new("cmd-q", Quit, None),
         KeyBinding::new("cmd-h", Hide, None),
         KeyBinding::new("cmd-alt-h", HideOthers, None),
@@ -92,11 +100,38 @@ pub fn init(cx: &mut App) {
         KeyBinding::new("cmd-1", Zoom100, None),
         KeyBinding::new("cmd-2", Zoom200, None),
         KeyBinding::new("cmd-3", Zoom300, None),
+        KeyBinding::new("cmd-=", ZoomIn, None),
+        KeyBinding::new("cmd--", ZoomOut, None),
         KeyBinding::new("cmd-'", TogglePixelGrid, None),
         KeyBinding::new("ctrl-cmd-f", ToggleFullscreen, None),
         KeyBinding::new("cmd-r", RefreshPrinter, None),
         KeyBinding::new("cmd-k", FeedAndCut, None),
         KeyBinding::new("cmd-m", MinimizeWindow, None),
+        KeyBinding::new("cmd-shift-p", OpenCommandPalette, None),
+        KeyBinding::new("cmd-t", PickFont, None),
+        KeyBinding::new("cmd-shift-e", FocusEditor, None),
+        KeyBinding::new("cmd-shift-b", FocusBlocks, None),
+        KeyBinding::new("cmd-alt-1", AddTextBlock, None),
+        KeyBinding::new("cmd-alt-2", AddQrBlock, None),
+        KeyBinding::new("cmd-alt-3", AddBarcodeBlock, None),
+        KeyBinding::new("cmd-alt-4", AddImageBlock, None),
+        KeyBinding::new("cmd-alt-5", AddSpacerBlock, None),
+        KeyBinding::new("cmd-alt-[", SelectPrevBlock, None),
+        KeyBinding::new("cmd-alt-]", SelectNextBlock, None),
+        KeyBinding::new("ctrl-cmd-up", MoveBlockEarlier, None),
+        KeyBinding::new("ctrl-cmd-down", MoveBlockLater, None),
+        KeyBinding::new("cmd-shift-h", ToggleBlockEnabled, None),
+        KeyBinding::new("cmd-shift-backspace", DeleteBlock, None),
+        KeyBinding::new("cmd-shift-a", CycleTextAlign, None),
+        KeyBinding::new("cmd-shift-i", ToggleTextInvert, None),
+        KeyBinding::new("cmd-shift-c", ToggleCenterVertically, None),
+        KeyBinding::new("cmd-alt-0", FontSizeAuto, None),
+        KeyBinding::new("cmd-alt-=", FontSizeLarger, None),
+        KeyBinding::new("cmd-alt--", FontSizeSmaller, None),
+        KeyBinding::new("cmd-shift-[", PrevBatchLabel, None),
+        KeyBinding::new("cmd-shift-]", NextBatchLabel, None),
+        KeyBinding::new("cmd-shift-t", CycleTapeWidth, None),
+        KeyBinding::new("cmd-/", ShowShortcuts, None),
     ]);
 
     cx.on_action(|_: &Quit, cx| cx.quit());
@@ -110,23 +145,30 @@ pub fn init(cx: &mut App) {
             view.open_about_dialog(window, cx);
         });
     });
+    cx.on_action(|_: &OpenSettings, cx| {
+        with_or_open_main_view(cx, |_, window, cx| {
+            crate::settings::open_settings(window, cx);
+        });
+    });
     cx.on_action(|_: &ShowShortcuts, cx| {
         with_or_open_main_view(cx, |view, window, cx| {
             view.open_shortcuts_dialog(window, cx);
         });
     });
     cx.on_action(|_: &NewLabel, cx| {
-        if let Some((win_handle, weak_view)) = active_window_handle(cx) {
-            let _ = win_handle.update(cx, |_, window, cx| {
-                if !window.has_active_dialog(cx) {
-                    let _ = weak_view.update(cx, |view, cx| view.new_design(window, cx));
-                }
-            });
-            cx.activate(true);
-        } else {
-            open_main_window(cx);
-            cx.activate(true);
-        }
+        cx.defer(|cx| {
+            if let Some((win_handle, weak_view)) = active_window_handle(cx) {
+                let _ = win_handle.update(cx, |_, window, cx| {
+                    if !window.has_active_dialog(cx) {
+                        let _ = weak_view.update(cx, |view, cx| view.new_design(window, cx));
+                    }
+                });
+                cx.activate(true);
+            } else {
+                open_main_window(cx);
+                cx.activate(true);
+            }
+        });
     });
     cx.on_action(|_: &OpenTemplate, cx| {
         with_or_open_main_view(cx, |view, window, cx| {
@@ -135,36 +177,16 @@ pub fn init(cx: &mut App) {
     });
 
     cx.on_action(|_: &CloseWindow, cx| {
-        if let Some(window) = cx
-            .active_window()
-            .or_else(|| cx.windows().into_iter().next())
-        {
-            let _ = window.update(cx, |_, window, _| window.remove_window());
-        }
+        with_active_window(cx, |window| window.remove_window());
     });
     cx.on_action(|_: &MinimizeWindow, cx| {
-        if let Some(window) = cx
-            .active_window()
-            .or_else(|| cx.windows().into_iter().next())
-        {
-            let _ = window.update(cx, |_, window, _| window.minimize_window());
-        }
+        with_active_window(cx, |window| window.minimize_window());
     });
     cx.on_action(|_: &ZoomWindow, cx| {
-        if let Some(window) = cx
-            .active_window()
-            .or_else(|| cx.windows().into_iter().next())
-        {
-            let _ = window.update(cx, |_, window, _| window.zoom_window());
-        }
+        with_active_window(cx, |window| window.zoom_window());
     });
     cx.on_action(|_: &ToggleFullscreen, cx| {
-        if let Some(window) = cx
-            .active_window()
-            .or_else(|| cx.windows().into_iter().next())
-        {
-            let _ = window.update(cx, |_, window, _| window.toggle_fullscreen());
-        }
+        with_active_window(cx, |window| window.toggle_fullscreen());
     });
 
     sync_menus(MenuState::default(), cx);
@@ -179,25 +201,42 @@ fn active_window_handle(cx: &App) -> Option<(AnyWindowHandle, WeakEntity<LabelAp
     }
 }
 
+fn with_active_window(cx: &mut App, f: impl FnOnce(&mut Window) + 'static) {
+    cx.defer(move |cx| {
+        if let Some(window) = cx
+            .active_window()
+            .or_else(|| cx.windows().into_iter().next())
+        {
+            let _ = window.update(cx, |_, window, _| f(window));
+        }
+    });
+}
+
 fn with_or_open_main_view(
     cx: &mut App,
-    f: impl FnOnce(&mut LabelAppView, &mut Window, &mut Context<LabelAppView>),
+    f: impl FnOnce(&mut LabelAppView, &mut Window, &mut Context<LabelAppView>) + 'static,
 ) {
-    let target = active_window_handle(cx).or_else(|| {
-        open_main_window(cx).map(|(win, view)| (win, view.downgrade()))
-    });
-    if let Some((win_handle, weak_view)) = target {
-        let _ = win_handle.update(cx, |_, window, cx| {
-            let _ = weak_view.update(cx, |view, cx| f(view, window, cx));
+    // `cx.on_action` fires while the active window is leased out during dispatch,
+    // so defer until the window returns to `cx.windows` before calling `win_handle.update`.
+    cx.defer(move |cx| {
+        let target = active_window_handle(cx).or_else(|| {
+            open_main_window(cx).map(|(win, view)| (win, view.downgrade()))
         });
-        cx.activate(true);
-    }
+        if let Some((win_handle, weak_view)) = target {
+            let _ = win_handle.update(cx, |_, window, cx| {
+                let _ = weak_view.update(cx, |view, cx| f(view, window, cx));
+            });
+            cx.activate(true);
+        }
+    });
 }
 
 pub fn build_menus(state: MenuState) -> Vec<Menu> {
     vec![
         Menu::new("LabelApp").items([
             MenuItem::action("About LabelApp", About),
+            MenuItem::separator(),
+            MenuItem::action("Settings…", OpenSettings),
             MenuItem::separator(),
             MenuItem::os_submenu("Services", SystemMenuType::Services),
             MenuItem::separator(),
@@ -231,6 +270,8 @@ pub fn build_menus(state: MenuState) -> Vec<Menu> {
             MenuItem::action("Emoji & Symbols", ShowCharacterPalette),
         ]),
         Menu::new("View").items([
+            MenuItem::action("Command Palette…", OpenCommandPalette),
+            MenuItem::separator(),
             MenuItem::action("Show Left Sidebar", ToggleSidebar).checked(state.show_left_sidebar),
             MenuItem::action("Show Right Sidebar", ToggleInspector)
                 .checked(state.show_right_inspector),
@@ -241,9 +282,43 @@ pub fn build_menus(state: MenuState) -> Vec<Menu> {
                 .checked(state.zoom == PreviewZoom::Scale100),
             MenuItem::action("Zoom 2×", Zoom200).checked(state.zoom == PreviewZoom::Scale200),
             MenuItem::action("Zoom 3×", Zoom300).checked(state.zoom == PreviewZoom::Scale300),
+            MenuItem::action("Zoom In", ZoomIn),
+            MenuItem::action("Zoom Out", ZoomOut),
             MenuItem::action("Pixel Grid", TogglePixelGrid).checked(state.pixel_grid),
             MenuItem::separator(),
+            MenuItem::action("Trackpad Haptic Feedback", ToggleHaptics)
+                .checked(state.haptic_feedback),
+            MenuItem::separator(),
             MenuItem::action("Toggle Full Screen", ToggleFullscreen),
+        ]),
+        Menu::new("Label").items([
+            MenuItem::action("Focus Content Editor", FocusEditor),
+            MenuItem::action("Focus Blocks List", FocusBlocks),
+            MenuItem::separator(),
+            MenuItem::action("Add Text Block", AddTextBlock),
+            MenuItem::action("Add QR Code Block", AddQrBlock),
+            MenuItem::action("Add Barcode Block", AddBarcodeBlock),
+            MenuItem::action("Add Image Block", AddImageBlock),
+            MenuItem::action("Add Spacer Block", AddSpacerBlock),
+            MenuItem::separator(),
+            MenuItem::action("Pick Font…", PickFont),
+            MenuItem::action("Auto-fit Font Size", FontSizeAuto),
+            MenuItem::action("Increase Font Size", FontSizeLarger),
+            MenuItem::action("Decrease Font Size", FontSizeSmaller),
+            MenuItem::action("Cycle Text Alignment", CycleTextAlign),
+            MenuItem::action("Toggle Invert Ink", ToggleTextInvert),
+            MenuItem::action("Toggle Center Vertically", ToggleCenterVertically),
+            MenuItem::separator(),
+            MenuItem::action("Select Previous Block", SelectPrevBlock),
+            MenuItem::action("Select Next Block", SelectNextBlock),
+            MenuItem::action("Move Block Earlier", MoveBlockEarlier),
+            MenuItem::action("Move Block Later", MoveBlockLater),
+            MenuItem::action("Toggle Block Visibility", ToggleBlockEnabled),
+            MenuItem::action("Remove Block", DeleteBlock),
+            MenuItem::separator(),
+            MenuItem::action("Previous Batch Label", PrevBatchLabel),
+            MenuItem::action("Next Batch Label", NextBatchLabel),
+            MenuItem::action("Cycle Tape Width", CycleTapeWidth),
         ]),
         Menu::new("Printer").items([
             MenuItem::action("Refresh USB Printer", RefreshPrinter),
@@ -284,13 +359,16 @@ mod tests {
         let names: Vec<_> = menus.iter().map(|m| m.name.as_ref()).collect();
         assert_eq!(
             names,
-            vec!["LabelApp", "File", "Edit", "View", "Printer", "Window", "Help"]
+            vec![
+                "LabelApp", "File", "Edit", "View", "Label", "Printer", "Window", "Help"
+            ]
         );
 
         assert_eq!(
             item_names(&menus[0].items),
             vec![
                 "About LabelApp",
+                "Settings…",
                 "Services",
                 "Hide LabelApp",
                 "Hide Others",
@@ -299,7 +377,7 @@ mod tests {
             ]
         );
         assert!(matches!(
-            menus[0].items[2],
+            menus[0].items[4],
             MenuItem::SystemMenu(ref os) if os.menu_type == SystemMenuType::Services
         ));
 
@@ -344,7 +422,7 @@ mod tests {
         ));
 
         assert_eq!(
-            item_names(&menus[5].items),
+            item_names(&menus[6].items),
             vec!["Minimize", "Zoom", "Bring All to Front"]
         );
     }
@@ -357,6 +435,7 @@ mod tests {
             show_batch: true,
             zoom: PreviewZoom::Scale200,
             pixel_grid: true,
+            haptic_feedback: false,
         });
         let view_items = &menus[3].items;
 
@@ -378,5 +457,12 @@ mod tests {
         assert!(!is_checked("Zoom to Fit"));
         assert!(is_checked("Zoom 2×"));
         assert!(is_checked("Pixel Grid"));
+        assert!(!is_checked("Trackpad Haptic Feedback"));
+
+        let label_items = item_names(&menus[4].items);
+        assert!(label_items.contains(&"Pick Font…".to_string()));
+        assert!(label_items.contains(&"Add Text Block".to_string()));
+        assert!(label_items.contains(&"Cycle Text Alignment".to_string()));
+        assert!(label_items.contains(&"Cycle Tape Width".to_string()));
     }
 }

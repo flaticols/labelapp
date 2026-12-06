@@ -131,6 +131,20 @@ impl PrinterService {
         }
     }
 
+    #[doc(hidden)]
+    pub fn inert() -> (Self, mpsc::Receiver<PrinterCommand>, Sender<PrinterEvent>) {
+        let (cmd_tx, cmd_rx) = mpsc::channel::<PrinterCommand>();
+        let (evt_tx, evt_rx) = async_channel::unbounded::<PrinterEvent>();
+        (
+            Self {
+                cmd_tx,
+                events_rx: evt_rx,
+            },
+            cmd_rx,
+            evt_tx,
+        )
+    }
+
     pub fn refresh(&self) {
         let _ = self.cmd_tx.send(PrinterCommand::Refresh);
     }
@@ -278,6 +292,16 @@ fn validate_print_media(
     Ok(())
 }
 
+/// Resolve `(chain_print, precut)` sent per label to `ptouch-core`.
+///
+/// Every label in a batch uses the same cut behavior: when auto-cut is active
+/// (`!chain_print`), every label must finalize with eject+cut (`job_chain = false`)
+/// and hardware auto-cut enabled (`precut = true`), rather than chaining
+/// intermediate labels together.
+fn batch_job_flags(chain_print: bool, precut: bool) -> (bool, bool) {
+    (chain_print, precut || !chain_print)
+}
+
 fn print_batch(
     dev: &mut PtouchDevice,
     jobs: &[Vec<Vec<u8>>],
@@ -303,8 +327,8 @@ fn print_batch(
         }
         let current = idx + 1;
         let _ = evt_tx.send_blocking(PrinterEvent::PrintProgress { current, total });
-        let job_chain = current < total || chain_print;
-        match dev.print_raster_outcome(lines, job_chain, precut, PrintQuality::Standard) {
+        let (job_chain, job_precut) = batch_job_flags(chain_print, precut);
+        match dev.print_raster_outcome(lines, job_chain, job_precut, PrintQuality::Standard) {
             Ok(PrintOutcome::Completed) => {}
             Ok(PrintOutcome::SubmittedUnconfirmed) => unconfirmed = true,
             Err(e) => return Err(format!("Print error on label {current}: {e}")),
@@ -529,5 +553,54 @@ mod tests {
         status.media_type = 0x01;
         status.media_width = 0;
         assert!(validate_print_media(Some(&status), 0).is_err());
+    }
+
+    #[test]
+    fn auto_cut_cuts_every_batch_label_and_enables_hardware_precut() {
+        let info = find_device(TARGET.vid, TARGET.pid).unwrap();
+        let line = vec![0xffu8; 16];
+
+        // Even if a caller passes precut=false alongside chain_print=false, auto-cut is active.
+        for precut_arg in [false, true] {
+            let (job_chain, job_precut) = batch_job_flags(false, precut_arg);
+            assert!(!job_chain);
+            assert!(job_precut);
+
+            let opts = ptouch_core::protocol::JobOptions {
+                media_width: TARGET.media_width_mm,
+                chain_print: job_chain,
+                precut: job_precut,
+                quality: PrintQuality::Standard,
+            };
+            let job = ptouch_core::protocol::build_print_job(
+                std::slice::from_ref(&line),
+                info.flags,
+                &opts,
+            );
+            assert!(job.contains(&vec![0x1B, 0x69, 0x4D, 0x40]));
+            assert_eq!(job.last(), Some(&vec![0x1A]));
+        }
+
+        // Chain print suppresses eject/cut on every label; precut remains opt-in.
+        let (chain_no_precut, precut_off) = batch_job_flags(true, false);
+        assert!(chain_no_precut);
+        assert!(!precut_off);
+        let opts_chain = ptouch_core::protocol::JobOptions {
+            media_width: TARGET.media_width_mm,
+            chain_print: chain_no_precut,
+            precut: precut_off,
+            quality: PrintQuality::Standard,
+        };
+        let job_chain = ptouch_core::protocol::build_print_job(
+            std::slice::from_ref(&line),
+            info.flags,
+            &opts_chain,
+        );
+        assert!(!job_chain.contains(&vec![0x1B, 0x69, 0x4D, 0x40]));
+        assert_eq!(job_chain.last(), Some(&vec![0x0C]));
+
+        let (chain_with_precut, precut_on) = batch_job_flags(true, true);
+        assert!(chain_with_precut);
+        assert!(precut_on);
     }
 }

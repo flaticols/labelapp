@@ -16,10 +16,16 @@ use gpui_kit::component::{
 };
 use gpui_kit::prelude::FluentBuilder as _;
 use gpui_kit::*;
-use labelapp_components_ui::{AppTokens, BlockListRow, TweakTabBar};
+use labelapp_components_ui::{
+    AppTokens, BlockListRow, HapticPattern, TweakTabBar, perform_haptic,
+};
 use labelapp_core::BlockKind;
 
-pub fn render_sidebar(view: &LabelAppView, cx: &mut Context<LabelAppView>) -> AnyElement {
+pub fn render_sidebar(
+    view: &LabelAppView,
+    window: &mut Window,
+    cx: &mut Context<LabelAppView>,
+) -> AnyElement {
     let tokens = AppTokens::from_theme(cx.theme());
     let active_tab = view.sidebar_tab;
     let entity = cx.entity().clone();
@@ -47,7 +53,7 @@ pub fn render_sidebar(view: &LabelAppView, cx: &mut Context<LabelAppView>) -> An
         ))
         .child(match active_tab {
             SidebarTab::Blocks => render_blocks_tab(view, cx),
-            SidebarTab::Library => render_library_tab(view, cx),
+            SidebarTab::Library => render_library_tab(view, window, cx),
         })
         .into_any_element()
 }
@@ -211,50 +217,64 @@ fn render_blocks_tab(view: &LabelAppView, cx: &mut Context<LabelAppView>) -> Any
                         cx.stop_propagation();
                         this.remove_block(block_id, window, cx);
                     });
+                    let focus_handle = view.block_focus_handle(block_id, cx);
+                    let on_step_focus = cx.listener(move |this, delta: &isize, window, cx| {
+                        let target = index as isize + *delta;
+                        if target >= 0
+                            && (target as usize) < total
+                            && let Some(next_id) =
+                                this.design.blocks.get(target as usize).map(|b| b.id)
+                        {
+                            this.select_block(next_id, window, cx);
+                            this.block_focus_handle(next_id, cx).focus(window, cx);
+                        }
+                    });
 
                     BlockListRow::new(
                         index, total, block, is_sel, on_select, on_up, on_down, on_toggle, on_del,
                     )
+                    .focus_handle(focus_handle)
+                    .on_step_focus(move |delta, window, cx| on_step_focus(&delta, window, cx))
                 })),
         )
         .into_any_element()
 }
 
-fn render_library_tab(view: &LabelAppView, cx: &mut Context<LabelAppView>) -> AnyElement {
+fn render_library_tab(
+    view: &LabelAppView,
+    window: &mut Window,
+    cx: &mut Context<LabelAppView>,
+) -> AnyElement {
     let tokens = AppTokens::from_theme(cx.theme());
     let templates = view.templates.clone();
     let history = view.history.clone();
 
-    v_flex()
-        .flex_1()
-        .min_h_0()
-        .overflow_y_scrollbar()
-        .child(sidebar_section_header(
-            "SAVED TEMPLATES",
-            div()
-                .id("sidebar-save-tpl")
-                .px(px(6.))
-                .py(px(2.))
-                .rounded(px(3.))
-                .bg(tokens.control_bg)
-                .border_1()
-                .border_color(tokens.border)
-                .cursor_pointer()
-                .text_size(px(10.))
-                .font_weight(FontWeight::MEDIUM)
-                .text_color(tokens.text)
-                .hover(|s| s.bg(tokens.hover_row_bg))
-                .on_click(cx.listener(|this, _, window, cx| {
-                    this.open_save_template_dialog(window, cx);
-                }))
-                .child("+ Save"),
-            &tokens,
-        ))
-        .child(v_flex().children(templates.into_iter().map(|tpl| {
+    let save_focus = window
+        .use_keyed_state("sidebar-save-tpl-focus", cx, |_, cx| cx.focus_handle())
+        .read(cx)
+        .clone();
+    let save_focused = save_focus.is_focused(window);
+
+    let template_rows: Vec<_> = templates
+        .into_iter()
+        .map(|tpl| {
             let slug = tpl.slug.clone();
             let slug_del = tpl.slug.clone();
+            let slug_key = tpl.slug.clone();
+            let row_id = ElementId::Name(format!("tpl-{}", tpl.slug).into());
+            let row_focus = window
+                .use_keyed_state(
+                    ElementId::Name(format!("tpl-focus-{}", tpl.slug).into()),
+                    cx,
+                    |_, cx| cx.focus_handle(),
+                )
+                .read(cx)
+                .clone();
+            let row_focused = row_focus.is_focused(window);
+
             h_flex()
-                .id(ElementId::Name(format!("tpl-{}", tpl.slug).into()))
+                .id(row_id)
+                .track_focus(&row_focus.tab_stop(true))
                 .w_full()
                 .px(px(12.))
                 .py(px(7.))
@@ -262,11 +282,26 @@ fn render_library_tab(view: &LabelAppView, cx: &mut Context<LabelAppView>) -> An
                 .items_center()
                 .justify_between()
                 .border_b_1()
-                .border_color(tokens.hairline)
+                .border_color(if row_focused {
+                    tokens.accent
+                } else {
+                    tokens.hairline
+                })
                 .hover(|s| s.bg(tokens.hover_row_bg))
                 .cursor_pointer()
                 .on_click(cx.listener(move |this, _, window, cx| {
+                    perform_haptic(HapticPattern::Alignment);
                     this.load_template(&slug, window, cx);
+                }))
+                .on_key_down(cx.listener(move |this, event: &KeyDownEvent, window, cx| {
+                    match event.keystroke.key.as_str() {
+                        "backspace" | "delete" if !event.keystroke.modifiers.modified() => {
+                            cx.stop_propagation();
+                            perform_haptic(HapticPattern::Generic);
+                            this.delete_template(&slug_key, window, cx);
+                        }
+                        _ => {}
+                    }
                 }))
                 .child(
                     v_flex()
@@ -307,44 +342,49 @@ fn render_library_tab(view: &LabelAppView, cx: &mut Context<LabelAppView>) -> An
                         .hover(|s| s.bg(tokens.control_bg).text_color(tokens.danger))
                         .on_click(cx.listener(move |this, _, window, cx| {
                             cx.stop_propagation();
+                            perform_haptic(HapticPattern::Generic);
                             this.delete_template(&slug_del, window, cx);
                         }))
                         .child(IconName::Trash),
                 )
-        })))
-        .child(sidebar_section_header(
-            "RECENT PRINTS",
-            div()
-                .text_size(px(10.))
-                .font_family(tokens.mono_font.clone())
-                .text_color(tokens.muted)
-                .child(format!("{}", history.len())),
-            &tokens,
-        ))
-        .when(history.is_empty(), |this| {
-            this.child(
-                div()
-                    .p(px(12.))
-                    .text_size(px(11.))
-                    .text_color(tokens.muted)
-                    .child("No print jobs recorded yet."),
-            )
         })
-        .child(v_flex().children(history.into_iter().take(20).map(|entry| {
+        .collect();
+
+    let history_rows: Vec<_> = history
+        .iter()
+        .take(20)
+        .cloned()
+        .map(|entry| {
             let design = entry.design.clone();
             let time_str = entry.printed_at.format("%m/%d %H:%M").to_string();
+            let row_focus = window
+                .use_keyed_state(
+                    ElementId::Name(format!("hist-focus-{}", entry.id).into()),
+                    cx,
+                    |_, cx| cx.focus_handle(),
+                )
+                .read(cx)
+                .clone();
+            let row_focused = row_focus.is_focused(window);
+
             h_flex()
                 .id(ElementId::Name(format!("hist-{}", entry.id).into()))
+                .track_focus(&row_focus.tab_stop(true))
                 .w_full()
                 .px(px(12.))
                 .py(px(7.))
                 .gap(px(8.))
                 .items_center()
                 .border_b_1()
-                .border_color(tokens.hairline)
+                .border_color(if row_focused {
+                    tokens.accent
+                } else {
+                    tokens.hairline
+                })
                 .hover(|s| s.bg(tokens.hover_row_bg))
                 .cursor_pointer()
                 .on_click(cx.listener(move |this, _, window, cx| {
+                    perform_haptic(HapticPattern::Alignment);
                     this.restore_design(design.clone(), window, cx);
                 }))
                 .child(
@@ -370,6 +410,59 @@ fn render_library_tab(view: &LabelAppView, cx: &mut Context<LabelAppView>) -> An
                                 )),
                         ),
                 )
-        })))
+        })
+        .collect();
+
+    v_flex()
+        .flex_1()
+        .min_h_0()
+        .overflow_y_scrollbar()
+        .child(sidebar_section_header(
+            "SAVED TEMPLATES",
+            div()
+                .id("sidebar-save-tpl")
+                .track_focus(&save_focus.tab_stop(true))
+                .px(px(6.))
+                .py(px(2.))
+                .rounded(px(3.))
+                .bg(tokens.control_bg)
+                .border_1()
+                .border_color(if save_focused {
+                    tokens.accent
+                } else {
+                    tokens.border
+                })
+                .cursor_pointer()
+                .text_size(px(10.))
+                .font_weight(FontWeight::MEDIUM)
+                .text_color(tokens.text)
+                .hover(|s| s.bg(tokens.hover_row_bg))
+                .on_click(cx.listener(|this, _, window, cx| {
+                    perform_haptic(HapticPattern::Generic);
+                    this.open_save_template_dialog(window, cx);
+                }))
+                .child("+ Save"),
+            &tokens,
+        ))
+        .child(v_flex().children(template_rows))
+        .child(sidebar_section_header(
+            "RECENT PRINTS",
+            div()
+                .text_size(px(10.))
+                .font_family(tokens.mono_font.clone())
+                .text_color(tokens.muted)
+                .child(format!("{}", history.len())),
+            &tokens,
+        ))
+        .when(history.is_empty(), |this| {
+            this.child(
+                div()
+                    .p(px(12.))
+                    .text_size(px(11.))
+                    .text_color(tokens.muted)
+                    .child("No print jobs recorded yet."),
+            )
+        })
+        .child(v_flex().children(history_rows))
         .into_any_element()
 }

@@ -3,7 +3,9 @@ mod batch;
 mod editor;
 mod inspector;
 mod menu;
+mod palette;
 mod placeholders;
+mod settings;
 mod sidebar;
 
 use app::LabelAppView;
@@ -27,12 +29,18 @@ pub(crate) fn open_main_window(cx: &mut App) -> Option<(AnyWindowHandle, Entity<
 
     let opened = gpui_kit::open_window(options, cx, |window, cx| {
         Theme::sync_system_appearance(Some(window), cx);
+        let view = cx.new(|cx| LabelAppView::new(window, cx));
+        let weak_view = view.downgrade();
         window
-            .observe_window_appearance(|window, cx| {
+            .observe_window_appearance(move |window, cx| {
                 Theme::sync_system_appearance(Some(window), cx);
+                if let Some(view) = weak_view.upgrade() {
+                    let typography = view.read(cx).config.ui_typography.clone();
+                    settings::apply_typography(&typography, cx);
+                }
             })
             .detach();
-        cx.new(|cx| LabelAppView::new(window, cx))
+        view
     })
     .ok()?;
 

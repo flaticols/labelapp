@@ -214,8 +214,33 @@ impl Default for PrintOptions {
         Self {
             copies: 1,
             chain_print: false,
-            precut: false,
+            precut: true,
         }
+    }
+}
+
+impl PrintOptions {
+    /// Whether each printed label should automatically eject and cut after printing.
+    pub fn auto_cut(&self) -> bool {
+        !self.chain_print
+    }
+
+    /// Enable or disable automatic cutting after each printed label.
+    ///
+    /// Enabling auto-cut disables chain printing and enables the hardware
+    /// auto-cut/precut bit (`ESC i M 0x40`). Disabling it enables chain printing
+    /// and disables precut so chained labels print without intermediate cuts.
+    pub fn set_auto_cut(&mut self, enabled: bool) {
+        self.chain_print = !enabled;
+        self.precut = enabled;
+    }
+
+    /// Effective `precut` (`ESC i M 0x40`) flag to send to `ptouch-core`.
+    ///
+    /// When auto-cut is active (`!chain_print`), `ESC i M 0x40` must be sent so
+    /// printers with `HAS_PRECUT` (including PT-E720BT) engage the cutter.
+    pub fn effective_precut(&self) -> bool {
+        self.auto_cut() || self.precut
     }
 }
 
@@ -457,5 +482,50 @@ impl LabelDesign {
         } else {
             parts.join(" · ")
         }
+    }
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    #[test]
+    fn print_options_default_enables_auto_cut_and_hardware_precut() {
+        let opts = PrintOptions::default();
+        assert!(opts.auto_cut());
+        assert!(!opts.chain_print);
+        assert!(opts.precut);
+        assert!(opts.effective_precut());
+    }
+
+    #[test]
+    fn set_auto_cut_keeps_chain_print_and_precut_consistent() {
+        let mut opts = PrintOptions::default();
+        opts.set_auto_cut(false);
+        assert!(!opts.auto_cut());
+        assert!(opts.chain_print);
+        assert!(!opts.precut);
+        assert!(!opts.effective_precut());
+
+        opts.precut = true;
+        assert!(opts.chain_print);
+        assert!(opts.effective_precut());
+
+        opts.set_auto_cut(true);
+        assert!(opts.auto_cut());
+        assert!(!opts.chain_print);
+        assert!(opts.precut);
+        assert!(opts.effective_precut());
+    }
+
+    #[test]
+    fn legacy_saved_auto_cut_design_still_enables_effective_precut() {
+        let legacy = PrintOptions {
+            copies: 2,
+            chain_print: false,
+            precut: false,
+        };
+        assert!(legacy.auto_cut());
+        assert!(legacy.effective_precut());
     }
 }

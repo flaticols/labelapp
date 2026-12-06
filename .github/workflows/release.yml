@@ -261,6 +261,7 @@ jobs:
               depends_on macos: :ventura
 
               app "LabelApp.app"
+              binary "#{appdir}/LabelApp.app/Contents/MacOS/labelapp"
 
               zap trash: [
                 "~/Library/Application Support/dev.labelapp.labelapp",

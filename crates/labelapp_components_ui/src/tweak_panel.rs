@@ -1,4 +1,5 @@
-use crate::theme::AppTokens;
+use crate::haptics::{HapticPattern, perform_haptic};
+use crate::theme::{AppTokens, ui_text_size};
 use gpui_kit::assets::IconName;
 use gpui_kit::base::ElementExt as _;
 use gpui_kit::component::{
@@ -8,6 +9,22 @@ use gpui_kit::prelude::FluentBuilder as _;
 use gpui_kit::*;
 use std::cell::Cell;
 use std::rc::Rc;
+
+fn keyed_focus_handle(
+    id: &ElementId,
+    suffix: &'static str,
+    window: &mut Window,
+    cx: &mut App,
+) -> FocusHandle {
+    window
+        .use_keyed_state(
+            ElementId::NamedChild(std::sync::Arc::new(id.clone()), suffix.into()),
+            cx,
+            |_, cx| cx.focus_handle(),
+        )
+        .read(cx)
+        .clone()
+}
 
 type TabCb = Rc<dyn Fn(usize, &mut Window, &mut App) + 'static>;
 type ClickCb = Rc<dyn Fn(&ClickEvent, &mut Window, &mut App) + 'static>;
@@ -71,7 +88,7 @@ impl RenderOnce for TweakPaneTitle {
                     .child(h_flex().gap(px(2.)).child(grip_col()).child(grip_col()))
                     .child(
                         div()
-                            .text_size(px(11.))
+                            .text_size(ui_text_size(11.))
                             .font_weight(FontWeight::SEMIBOLD)
                             .text_color(tokens.text)
                             .child(self.title),
@@ -86,7 +103,7 @@ impl RenderOnce for TweakPaneTitle {
                         .bg(tokens.well_bg)
                         .border_1()
                         .border_color(tokens.border)
-                        .text_size(px(9.5))
+                        .text_size(ui_text_size(9.5))
                         .font_family(tokens.mono_font.clone())
                         .font_weight(FontWeight::BOLD)
                         .text_color(tokens.text)
@@ -122,8 +139,19 @@ impl TweakTabBar {
 }
 
 impl RenderOnce for TweakTabBar {
-    fn render(self, _: &mut Window, cx: &mut App) -> impl IntoElement {
+    fn render(self, window: &mut Window, cx: &mut App) -> impl IntoElement {
         let tokens = AppTokens::from_theme(cx.theme());
+        let base_id = self.id.clone();
+        let tab_count = self.tabs.len();
+        let focus_handles: Vec<FocusHandle> = (0..tab_count)
+            .map(|idx| {
+                let tab_id = ElementId::NamedChild(
+                    std::sync::Arc::new(base_id.clone()),
+                    format!("tab-focus-{idx}").into(),
+                );
+                keyed_focus_handle(&tab_id, "focus", window, cx)
+            })
+            .collect();
 
         h_flex()
             .id(self.id)
@@ -135,8 +163,15 @@ impl RenderOnce for TweakTabBar {
             .children(self.tabs.into_iter().enumerate().map(|(idx, label)| {
                 let active = idx == self.selected;
                 let on_select = self.on_select.clone();
+                let on_select_key = self.on_select.clone();
+                let focus_handle = focus_handles[idx].clone();
+                let is_focused = focus_handle.is_focused(window);
+                let prev_focus = idx.checked_sub(1).map(|i| focus_handles[i].clone());
+                let next_focus = (idx + 1 < tab_count).then(|| focus_handles[idx + 1].clone());
+
                 div()
                     .id(("tweak-tab", idx))
+                    .track_focus(&focus_handle.tab_stop(true))
                     .flex_1()
                     .h_full()
                     .relative()
@@ -144,11 +179,38 @@ impl RenderOnce for TweakTabBar {
                     .items_center()
                     .justify_center()
                     .cursor_pointer()
+                    .when(is_focused, |this| {
+                        this.border_1().border_color(tokens.accent)
+                    })
                     .hover(|s| s.text_color(tokens.text))
-                    .on_click(move |_, window, cx| on_select(idx, window, cx))
+                    .on_click(move |_, window, cx| {
+                        perform_haptic(HapticPattern::Alignment);
+                        on_select(idx, window, cx);
+                    })
+                    .on_key_down(move |event, window, cx| {
+                        match event.keystroke.key.as_str() {
+                            "left" if idx > 0 => {
+                                cx.stop_propagation();
+                                perform_haptic(HapticPattern::Alignment);
+                                on_select_key(idx - 1, window, cx);
+                                if let Some(prev) = &prev_focus {
+                                    prev.focus(window, cx);
+                                }
+                            }
+                            "right" if idx + 1 < tab_count => {
+                                cx.stop_propagation();
+                                perform_haptic(HapticPattern::Alignment);
+                                on_select_key(idx + 1, window, cx);
+                                if let Some(next) = &next_focus {
+                                    next.focus(window, cx);
+                                }
+                            }
+                            _ => {}
+                        }
+                    })
                     .child(
                         div()
-                            .text_size(px(10.5))
+                            .text_size(ui_text_size(10.5))
                             .font_weight(if active {
                                 FontWeight::SEMIBOLD
                             } else {
@@ -222,10 +284,12 @@ impl TweakFolder {
 }
 
 impl RenderOnce for TweakFolder {
-    fn render(self, _: &mut Window, cx: &mut App) -> impl IntoElement {
+    fn render(self, window: &mut Window, cx: &mut App) -> impl IntoElement {
         let tokens = AppTokens::from_theme(cx.theme());
         let open = self.open;
         let on_toggle = self.on_toggle;
+        let focus_handle = keyed_focus_handle(&self.id, "focus", window, cx);
+        let is_focused = focus_handle.is_focused(window);
 
         let header = h_flex()
             .id(self.id)
@@ -236,12 +300,29 @@ impl RenderOnce for TweakFolder {
             .justify_between()
             .bg(tokens.header_bg)
             .border_b_1()
-            .border_color(tokens.border)
+            .border_color(if is_focused { tokens.accent } else { tokens.border })
             .when(on_toggle.is_some(), |this| {
                 let on_t = on_toggle.unwrap();
-                this.cursor_pointer()
+                let on_t_key = on_t.clone();
+                this.track_focus(&focus_handle.tab_stop(true))
+                    .cursor_pointer()
                     .hover(|s| s.bg(tokens.control_bg))
-                    .on_click(move |e, window, cx| on_t(e, window, cx))
+                    .on_click(move |e, window, cx| {
+                        perform_haptic(HapticPattern::Alignment);
+                        on_t(e, window, cx);
+                    })
+                    .on_key_down(move |event, window, cx| {
+                        let wants_toggle = match event.keystroke.key.as_str() {
+                            "right" => !open,
+                            "left" => open,
+                            _ => false,
+                        };
+                        if wants_toggle {
+                            cx.stop_propagation();
+                            perform_haptic(HapticPattern::Alignment);
+                            on_t_key(&ClickEvent::default(), window, cx);
+                        }
+                    })
             })
             .child(
                 h_flex()
@@ -256,7 +337,7 @@ impl RenderOnce for TweakFolder {
                     )
                     .child(
                         div()
-                            .text_size(px(10.))
+                            .text_size(ui_text_size(10.))
                             .font_weight(FontWeight::SEMIBOLD)
                             .text_color(tokens.muted)
                             .child(self.title),
@@ -336,7 +417,7 @@ impl RenderOnce for TweakRow {
                 div()
                     .w(px(84.))
                     .flex_shrink_0()
-                    .text_size(px(10.5))
+                    .text_size(ui_text_size(10.5))
                     .font_weight(FontWeight::MEDIUM)
                     .text_color(tokens.muted)
                     .truncate()
@@ -426,10 +507,49 @@ impl RenderOnce for TweakSliderRow {
         let thumb_left = (ratio * (track_w - 10.0).max(0.0)).clamp(0.0, (track_w - 10.0).max(0.0));
         let fill_w = (ratio * track_w).max(4.0).min(track_w);
 
+        let focus_handle = keyed_focus_handle(&id, "focus", window, cx);
+        let is_focused = focus_handle.is_focused(window);
+        let last_haptic_val = window
+            .use_keyed_state(
+                ElementId::NamedChild(std::sync::Arc::new(id.clone()), "haptic-val".into()),
+                cx,
+                |_, _| Rc::new(Cell::new(self.value)),
+            )
+            .read(cx)
+            .clone();
+        last_haptic_val.set(self.value);
+        let scroll_accum = window
+            .use_keyed_state(
+                ElementId::NamedChild(std::sync::Arc::new(id.clone()), "scroll-accum".into()),
+                cx,
+                |_, _| Rc::new(Cell::new(0.0_f32)),
+            )
+            .read(cx)
+            .clone();
+
         let min = self.min;
         let max = self.max;
         let step = self.step;
+        let current_val = self.value;
         let on_change = self.on_change.clone();
+        let emit_slider_change = Rc::new({
+            let on_change = on_change.clone();
+            move |next: f32, window: &mut Window, cx: &mut App| {
+                let clamped = next.clamp(min, max);
+                let prev = last_haptic_val.get();
+                if (clamped - prev).abs() >= step * 0.4 {
+                    last_haptic_val.set(clamped);
+                    let at_edge = (clamped - min).abs() < step * 0.25
+                        || (clamped - max).abs() < step * 0.25;
+                    perform_haptic(if at_edge {
+                        HapticPattern::Alignment
+                    } else {
+                        HapticPattern::LevelChange
+                    });
+                }
+                on_change(&clamped, window, cx);
+            }
+        });
         let quantize_at = move |pos_x: Pixels, bounds: Bounds<Pixels>| -> f32 {
             let w = f32::from(bounds.size.width).max(1.0);
             let r = ((f32::from(pos_x) - f32::from(bounds.origin.x)) / w).clamp(0.0, 1.0);
@@ -440,26 +560,33 @@ impl RenderOnce for TweakSliderRow {
 
         let bounds_for_prepaint = bounds_cell.clone();
         let bounds_for_down = bounds_cell.clone();
-        let on_change_down = on_change.clone();
+        let emit_down = emit_slider_change.clone();
         let bounds_for_drag = bounds_cell;
-        let on_change_drag = on_change;
+        let emit_drag = emit_slider_change.clone();
+        let emit_key = emit_slider_change.clone();
+        let emit_scroll = emit_slider_change;
         let drag_id = id.clone();
 
         let slider_track = div()
             .id(id.clone())
+            .track_focus(&focus_handle.tab_stop(true))
             .flex_1()
             .h(px(20.))
+            .rounded(px(3.))
             .relative()
             .flex()
             .items_center()
             .cursor_pointer()
+            .when(is_focused, |this| {
+                this.border_1().border_color(tokens.accent)
+            })
             .on_prepaint(move |bounds, _, _| {
                 bounds_for_prepaint.set(bounds);
             })
             .on_mouse_down(MouseButton::Left, move |event, window, cx| {
                 let bounds = bounds_for_down.get();
                 let next = quantize_at(event.position.x, bounds);
-                on_change_down(&next, window, cx);
+                emit_down(next, window, cx);
             })
             .on_drag(DragTweakSlider(drag_id.clone()), |drag, _, _, cx| {
                 cx.stop_propagation();
@@ -469,7 +596,46 @@ impl RenderOnce for TweakSliderRow {
                 if event.drag(cx).0 == drag_id {
                     let bounds = bounds_for_drag.get();
                     let next = quantize_at(event.event.position.x, bounds);
-                    on_change_drag(&next, window, cx);
+                    emit_drag(next, window, cx);
+                }
+            })
+            .on_key_down(move |event, window, cx| {
+                let mult = if event.keystroke.modifiers.shift {
+                    5.0
+                } else {
+                    1.0
+                };
+                let next = match event.keystroke.key.as_str() {
+                    "left" | "down" => Some(current_val - step * mult),
+                    "right" | "up" => Some(current_val + step * mult),
+                    "home" => Some(min),
+                    "end" => Some(max),
+                    _ => None,
+                };
+                if let Some(next_val) = next {
+                    cx.stop_propagation();
+                    let stepped = (((next_val - min) / step).round() * step + min).clamp(min, max);
+                    emit_key(stepped, window, cx);
+                }
+            })
+            .on_scroll(move |event, window, cx| {
+                let ScrollDelta::Pixels(delta) = event.delta else {
+                    return;
+                };
+                let dx = f32::from(delta.x);
+                let dy = f32::from(delta.y);
+                if dx.abs() <= dy.abs() * 1.2 {
+                    return;
+                }
+                cx.stop_propagation();
+                let acc = scroll_accum.get() + dx;
+                let threshold = 10.0_f32;
+                let steps = (acc / threshold).trunc();
+                scroll_accum.set(acc - steps * threshold);
+                if steps != 0.0 {
+                    let raw = current_val + steps * step;
+                    let stepped = (((raw - min) / step).round() * step + min).clamp(min, max);
+                    emit_scroll(stepped, window, cx);
                 }
             })
             .child(
@@ -524,7 +690,7 @@ impl RenderOnce for TweakSliderRow {
             .items_center()
             .justify_end()
             .px(px(6.))
-            .text_size(px(9.5))
+            .text_size(ui_text_size(9.5))
             .font_family(tokens.mono_font.clone())
             .text_color(tokens.text)
             .child(self.display_value);
@@ -579,12 +745,29 @@ impl TweakStepperRow {
 }
 
 impl RenderOnce for TweakStepperRow {
-    fn render(self, _: &mut Window, cx: &mut App) -> impl IntoElement {
+    fn render(self, window: &mut Window, cx: &mut App) -> impl IntoElement {
         let tokens = AppTokens::from_theme(cx.theme());
+        let focus_handle = keyed_focus_handle(&self.id, "focus", window, cx);
+        let is_focused = focus_handle.is_focused(window);
+        let scroll_accum = window
+            .use_keyed_state(
+                ElementId::NamedChild(std::sync::Arc::new(self.id.clone()), "scroll-accum".into()),
+                cx,
+                |_, _| Rc::new(Cell::new(0.0_f32)),
+            )
+            .read(cx)
+            .clone();
+        let row_id = self.id.clone();
         let dec_id = ElementId::NamedChild(std::sync::Arc::new(self.id.clone()), "dec".into());
         let inc_id = ElementId::NamedChild(std::sync::Arc::new(self.id), "inc".into());
         let on_dec = self.on_dec;
         let on_inc = self.on_inc;
+        let on_dec_key = on_dec.clone();
+        let on_inc_key = on_inc.clone();
+        let on_dec_scroll = on_dec.clone();
+        let on_inc_scroll = on_inc.clone();
+        let can_dec = self.can_dec;
+        let can_inc = self.can_inc;
 
         let step_btn = |btn_id: ElementId, glyph: &'static str, enabled: bool| {
             div()
@@ -598,7 +781,7 @@ impl RenderOnce for TweakStepperRow {
                 .flex()
                 .items_center()
                 .justify_center()
-                .text_size(px(11.))
+                .text_size(ui_text_size(11.))
                 .font_weight(FontWeight::MEDIUM)
                 .text_color(if enabled { tokens.text } else { tokens.muted.alpha(0.45) })
                 .when(enabled, |this| {
@@ -610,11 +793,63 @@ impl RenderOnce for TweakStepperRow {
         TweakRow::new(
             self.label,
             h_flex()
+                .id(row_id)
+                .track_focus(&focus_handle.tab_stop(true))
                 .w_full()
                 .gap(px(4.))
                 .items_center()
-                .child(step_btn(dec_id, "−", self.can_dec).when(self.can_dec, |this| {
-                    this.on_click(move |e, w, cx| on_dec(e, w, cx))
+                .rounded(px(3.))
+                .when(is_focused, |this| {
+                    this.border_1().border_color(tokens.accent)
+                })
+                .on_key_down(move |event, window, cx| {
+                    match event.keystroke.key.as_str() {
+                        "left" | "down" | "-" if can_dec => {
+                            cx.stop_propagation();
+                            perform_haptic(HapticPattern::LevelChange);
+                            on_dec_key(&ClickEvent::default(), window, cx);
+                        }
+                        "right" | "up" | "+" | "=" if can_inc => {
+                            cx.stop_propagation();
+                            perform_haptic(HapticPattern::LevelChange);
+                            on_inc_key(&ClickEvent::default(), window, cx);
+                        }
+                        _ => {}
+                    }
+                })
+                .on_scroll(move |event, window, cx| {
+                    let ScrollDelta::Pixels(delta) = event.delta else {
+                        return;
+                    };
+                    let dx = f32::from(delta.x);
+                    let dy = f32::from(delta.y);
+                    if dx.abs() <= dy.abs() * 1.2 {
+                        return;
+                    }
+                    cx.stop_propagation();
+                    let acc = scroll_accum.get() + dx;
+                    let threshold = 16.0_f32;
+                    if acc >= threshold {
+                        scroll_accum.set(acc - threshold);
+                        if can_inc {
+                            perform_haptic(HapticPattern::LevelChange);
+                            on_inc_scroll(&ClickEvent::default(), window, cx);
+                        }
+                    } else if acc <= -threshold {
+                        scroll_accum.set(acc + threshold);
+                        if can_dec {
+                            perform_haptic(HapticPattern::LevelChange);
+                            on_dec_scroll(&ClickEvent::default(), window, cx);
+                        }
+                    } else {
+                        scroll_accum.set(acc);
+                    }
+                })
+                .child(step_btn(dec_id, "−", can_dec).when(can_dec, |this| {
+                    this.on_click(move |e, w, cx| {
+                        perform_haptic(HapticPattern::LevelChange);
+                        on_dec(e, w, cx);
+                    })
                 }))
                 .child(
                     div()
@@ -627,13 +862,16 @@ impl RenderOnce for TweakStepperRow {
                         .flex()
                         .items_center()
                         .justify_center()
-                        .text_size(px(10.))
+                        .text_size(ui_text_size(10.))
                         .font_family(tokens.mono_font.clone())
                         .text_color(tokens.text)
                         .child(self.value_text),
                 )
-                .child(step_btn(inc_id, "+", self.can_inc).when(self.can_inc, |this| {
-                    this.on_click(move |e, w, cx| on_inc(e, w, cx))
+                .child(step_btn(inc_id, "+", can_inc).when(can_inc, |this| {
+                    this.on_click(move |e, w, cx| {
+                        perform_haptic(HapticPattern::LevelChange);
+                        on_inc(e, w, cx);
+                    })
                 })),
         )
     }
@@ -645,6 +883,7 @@ pub struct TweakCheckboxRow {
     id: ElementId,
     label: SharedString,
     checked: bool,
+    disabled: bool,
     on_toggle: ValueCb<bool>,
 }
 
@@ -659,15 +898,24 @@ impl TweakCheckboxRow {
             id: id.into(),
             label: label.into(),
             checked,
+            disabled: false,
             on_toggle: Rc::new(on_toggle),
         }
+    }
+
+    pub fn disabled(mut self, disabled: bool) -> Self {
+        self.disabled = disabled;
+        self
     }
 }
 
 impl RenderOnce for TweakCheckboxRow {
-    fn render(self, _: &mut Window, cx: &mut App) -> impl IntoElement {
+    fn render(self, window: &mut Window, cx: &mut App) -> impl IntoElement {
         let tokens = AppTokens::from_theme(cx.theme());
+        let focus_handle = keyed_focus_handle(&self.id, "focus", window, cx);
+        let is_focused = focus_handle.is_focused(window);
         let next = !self.checked;
+        let disabled = self.disabled;
         let on_toggle = self.on_toggle;
 
         TweakRow::new(
@@ -675,27 +923,54 @@ impl RenderOnce for TweakCheckboxRow {
             h_flex().w_full().items_center().child(
                 div()
                     .id(self.id)
+                    .track_focus(&focus_handle.tab_stop(!disabled))
                     .size(px(16.))
                     .rounded(px(3.))
-                    .cursor_pointer()
                     .flex()
                     .items_center()
                     .justify_center()
                     .when(self.checked, |this| {
-                        this.bg(tokens.accent).child(
+                        this.bg(if disabled {
+                            tokens.accent.alpha(0.45)
+                        } else {
+                            tokens.accent
+                        })
+                        .child(
                             div()
-                                .text_size(px(10.))
-                                .text_color(tokens.accent_fg)
+                                .text_size(ui_text_size(10.))
+                                .text_color(if disabled {
+                                    tokens.accent_fg.alpha(0.6)
+                                } else {
+                                    tokens.accent_fg
+                                })
                                 .child(IconName::Check),
                         )
                     })
                     .when(!self.checked, |this| {
-                        this.bg(tokens.well_bg)
-                            .border_1()
-                            .border_color(tokens.border)
-                            .hover(|s| s.border_color(tokens.accent))
+                        this.bg(if disabled {
+                            tokens.well_bg.alpha(0.45)
+                        } else {
+                            tokens.well_bg
+                        })
+                        .border_1()
+                        .border_color(if disabled {
+                            tokens.border.alpha(0.45)
+                        } else if is_focused {
+                            tokens.accent
+                        } else {
+                            tokens.border
+                        })
+                        .when(!disabled, |s| s.hover(|h| h.border_color(tokens.accent)))
                     })
-                    .on_click(move |_, w, cx| on_toggle(&next, w, cx)),
+                    .when(!disabled && is_focused && self.checked, |this| {
+                        this.border_2().border_color(tokens.text)
+                    })
+                    .when(!disabled, |this| {
+                        this.cursor_pointer().on_click(move |_, w, cx| {
+                            perform_haptic(HapticPattern::Generic);
+                            on_toggle(&next, w, cx);
+                        })
+                    }),
             ),
         )
     }
@@ -730,16 +1005,42 @@ impl TweakSegmentedRow {
 }
 
 impl RenderOnce for TweakSegmentedRow {
-    fn render(self, _: &mut Window, cx: &mut App) -> impl IntoElement {
+    fn render(self, window: &mut Window, cx: &mut App) -> impl IntoElement {
         let tokens = AppTokens::from_theme(cx.theme());
+        let focus_handle = keyed_focus_handle(&self.id, "focus", window, cx);
+        let is_focused = focus_handle.is_focused(window);
+        let count = self.options.len();
+        let selected = self.selected;
+        let on_select_key = self.on_select.clone();
+        let row_id = self.id.clone();
         let base_id = std::sync::Arc::new(self.id);
 
         TweakRow::new(
             self.label,
             h_flex()
+                .id(row_id)
+                .track_focus(&focus_handle.tab_stop(true))
                 .w_full()
                 .gap(px(4.))
                 .items_center()
+                .rounded(px(4.))
+                .when(is_focused, |this| {
+                    this.border_1().border_color(tokens.accent)
+                })
+                .on_key_down(move |event, w, cx| {
+                    let next = match event.keystroke.key.as_str() {
+                        "left" if selected > 0 => Some(selected - 1),
+                        "right" if selected + 1 < count => Some(selected + 1),
+                        "home" if count > 0 => Some(0),
+                        "end" if count > 0 => Some(count - 1),
+                        _ => None,
+                    };
+                    if let Some(idx) = next {
+                        cx.stop_propagation();
+                        perform_haptic(HapticPattern::Alignment);
+                        on_select_key(&idx, w, cx);
+                    }
+                })
                 .children(self.options.into_iter().enumerate().map(|(idx, lbl)| {
                     let active = idx == self.selected;
                     let on_select = self.on_select.clone();
@@ -754,7 +1055,7 @@ impl RenderOnce for TweakSegmentedRow {
                         .items_center()
                         .justify_center()
                         .px(px(4.))
-                        .text_size(px(10.))
+                        .text_size(ui_text_size(10.))
                         .font_weight(if active {
                             FontWeight::SEMIBOLD
                         } else {
@@ -770,7 +1071,10 @@ impl RenderOnce for TweakSegmentedRow {
                                 .text_color(tokens.muted)
                                 .hover(|s| s.text_color(tokens.text))
                         })
-                        .on_click(move |_, w, cx| on_select(&idx, w, cx))
+                        .on_click(move |_, w, cx| {
+                            perform_haptic(HapticPattern::Alignment);
+                            on_select(&idx, w, cx);
+                        })
                         .child(lbl)
                 })),
         )
@@ -813,9 +1117,11 @@ impl TweakSwatchRow {
 }
 
 impl RenderOnce for TweakSwatchRow {
-    fn render(self, _: &mut Window, cx: &mut App) -> impl IntoElement {
+    fn render(self, window: &mut Window, cx: &mut App) -> impl IntoElement {
         let tokens = AppTokens::from_theme(cx.theme());
         let on_click = self.on_click;
+        let focus_handle = keyed_focus_handle(&self.id, "focus", window, cx);
+        let is_focused = focus_handle.is_focused(window);
 
         TweakRow::new(
             self.label,
@@ -824,9 +1130,17 @@ impl RenderOnce for TweakSwatchRow {
                 .w_full()
                 .gap(px(4.))
                 .items_center()
+                .rounded(px(3.))
                 .when_some(on_click, |this, handler| {
-                    this.cursor_pointer()
-                        .on_click(move |e, w, cx| handler(e, w, cx))
+                    this.track_focus(&focus_handle.tab_stop(true))
+                        .cursor_pointer()
+                        .when(is_focused, |this| {
+                            this.border_1().border_color(tokens.accent)
+                        })
+                        .on_click(move |e, w, cx| {
+                            perform_haptic(HapticPattern::Alignment);
+                            handler(e, w, cx);
+                        })
                 })
                 .child(
                     div()
@@ -849,7 +1163,7 @@ impl RenderOnce for TweakSwatchRow {
                         .px(px(6.))
                         .flex()
                         .items_center()
-                        .text_size(px(9.5))
+                        .text_size(ui_text_size(9.5))
                         .font_family(tokens.mono_font.clone())
                         .text_color(tokens.text)
                         .truncate()
@@ -984,7 +1298,7 @@ impl RenderOnce for TweakMonitorGraphRow {
                     .absolute()
                     .top(px(3.))
                     .right(px(6.))
-                    .text_size(px(9.5))
+                    .text_size(ui_text_size(9.5))
                     .font_family(tokens.mono_font.clone())
                     .font_weight(FontWeight::BOLD)
                     .text_color(tokens.text)
@@ -1039,7 +1353,7 @@ impl RenderOnce for TweakMonitorLogRow {
                     .children(self.lines.into_iter().map(|line| {
                         div()
                             .w_full()
-                            .text_size(px(8.5))
+                            .text_size(ui_text_size(8.5))
                             .line_height(px(12.))
                             .font_family(tokens.mono_font.clone())
                             .text_color(tokens.muted)
@@ -1060,7 +1374,7 @@ impl RenderOnce for TweakMonitorLogRow {
                     .w(px(84.))
                     .pt(px(3.))
                     .flex_shrink_0()
-                    .text_size(px(10.5))
+                    .text_size(ui_text_size(10.5))
                     .font_weight(FontWeight::MEDIUM)
                     .text_color(tokens.muted)
                     .child(self.label),
@@ -1113,8 +1427,10 @@ impl TweakActionButton {
 }
 
 impl RenderOnce for TweakActionButton {
-    fn render(self, _: &mut Window, cx: &mut App) -> impl IntoElement {
+    fn render(self, window: &mut Window, cx: &mut App) -> impl IntoElement {
         let tokens = AppTokens::from_theme(cx.theme());
+        let focus_handle = keyed_focus_handle(&self.id, "focus", window, cx);
+        let is_focused = focus_handle.is_focused(window);
         let on_click = self.on_click;
         let disabled = self.disabled;
 
@@ -1128,17 +1444,28 @@ impl RenderOnce for TweakActionButton {
 
         div()
             .id(self.id)
+            .track_focus(&focus_handle.tab_stop(!disabled))
             .w_full()
             .h(px(24.))
             .rounded(px(4.))
             .bg(if disabled { bg.alpha(0.45) } else { bg })
             .border_1()
-            .border_color(if disabled { border_col.alpha(0.45) } else { border_col })
+            .border_color(if disabled {
+                border_col.alpha(0.45)
+            } else if is_focused {
+                if self.primary || self.danger {
+                    tokens.text
+                } else {
+                    tokens.accent
+                }
+            } else {
+                border_col
+            })
             .flex()
             .items_center()
             .justify_center()
             .px(px(8.))
-            .text_size(px(10.5))
+            .text_size(ui_text_size(10.5))
             .font_weight(if self.primary || self.danger {
                 FontWeight::SEMIBOLD
             } else {
@@ -1148,7 +1475,10 @@ impl RenderOnce for TweakActionButton {
             .when(!disabled, |this| {
                 this.cursor_pointer()
                     .hover(|s| s.opacity(0.9))
-                    .on_click(move |e, w, cx| on_click(e, w, cx))
+                    .on_click(move |e, w, cx| {
+                        perform_haptic(HapticPattern::Generic);
+                        on_click(e, w, cx);
+                    })
             })
             .child(self.label)
     }

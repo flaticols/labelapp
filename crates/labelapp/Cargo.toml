@@ -5,5 +5,10 @@ edition.workspace = true
 license.workspace = true
 
 [dependencies]
-labelapp_ui.workspace = true
+clap = { version = "4.6", features = ["derive"] }
 env_logger.workspace = true
+image.workspace = true
+labelapp_core.workspace = true
+labelapp_printer.workspace = true
+labelapp_ui.workspace = true
+serde_json.workspace = true

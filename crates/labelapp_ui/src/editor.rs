@@ -1,16 +1,12 @@
 use crate::app::LabelAppView;
 use crate::placeholders::placeholder_chip;
-use gpui_kit::assets::IconName;
 use gpui_kit::component::{
-    ActiveTheme as _, Sizable as _,
-    button::{Button, ButtonVariants as _},
-    h_flex,
+    ActiveTheme as _, Sizable as _, Size, h_flex,
     input::{Input, Textarea},
-    popover::Popover,
-    scroll::ScrollableElement as _,
-    v_flex,
+    select::Select,
 };
 use gpui_kit::*;
+use labelapp_components_ui::theme::ui_text_size;
 use labelapp_components_ui::{
     AppTokens, TweakActionButton, TweakCheckboxRow, TweakFolder, TweakRow, TweakSegmentedRow,
     TweakSeparator, TweakSliderRow, TweakStepperRow, TweakSwatchRow,
@@ -47,7 +43,7 @@ pub fn render_block_folder(view: &LabelAppView, cx: &mut Context<LabelAppView>) 
                 div()
                     .px(px(12.))
                     .py(px(8.))
-                    .text_size(px(10.5))
+                    .text_size(ui_text_size(10.5))
                     .text_color(tokens.muted)
                     .child("Select a block on the left to edit."),
             )
@@ -63,7 +59,6 @@ fn populate_block_controls(
 ) -> TweakFolder {
     match kind {
         BlockKind::Text {
-            font_family,
             font_size_px,
             align,
             vertical_margin_px,
@@ -71,7 +66,6 @@ fn populate_block_controls(
             invert,
             ..
         } => {
-            let font_family = font_family.clone();
             let auto_fit = font_size_px.is_none();
             let size_val = font_size_px.unwrap_or(24.0);
             let align = *align;
@@ -95,7 +89,7 @@ fn populate_block_controls(
                                 .w(px(84.))
                                 .pt(px(4.))
                                 .flex_shrink_0()
-                                .text_size(px(10.5))
+                                .text_size(ui_text_size(10.5))
                                 .font_weight(FontWeight::MEDIUM)
                                 .text_color(tokens.muted)
                                 .child("Content"),
@@ -109,10 +103,7 @@ fn populate_block_controls(
                             ),
                         ),
                 )
-                .child(TweakRow::new(
-                    "Font",
-                    render_font_picker(view, &font_family, tokens, cx),
-                ))
+                .child(TweakRow::new("Font", render_font_picker(view, tokens)))
                 .child(TweakCheckboxRow::new(
                     "text-autofit",
                     "Auto-fit",
@@ -378,7 +369,7 @@ fn populate_block_controls(
                         .border_color(tokens.border)
                         .flex()
                         .items_center()
-                        .text_size(px(9.5))
+                        .text_size(ui_text_size(9.5))
                         .font_family(tokens.mono_font.clone())
                         .text_color(tokens.text)
                         .truncate()
@@ -468,95 +459,19 @@ fn populate_block_controls(
     }
 }
 
-fn render_font_picker(
-    view: &LabelAppView,
-    current_font: &str,
-    tokens: &AppTokens,
-    cx: &mut Context<LabelAppView>,
-) -> AnyElement {
-    let fonts = view.available_fonts.clone();
-    let entity = cx.entity().clone();
-
-    Popover::new("font-picker-popover")
-        .anchor(Anchor::TopRight)
-        .trigger_style(div().w_full().min_w_0().style().clone())
-        .trigger(
-            Button::new("font-picker-btn")
-                .secondary()
-                .xsmall()
-                .w_full()
-                .h(px(22.))
-                .px(px(6.))
-                .rounded(px(3.))
-                .bg(tokens.control_bg)
-                .border_1()
-                .border_color(tokens.border)
-                .child(
-                    h_flex()
-                        .w_full()
-                        .justify_between()
-                        .items_center()
-                        .child(
-                            div()
-                                .text_size(px(10.))
-                                .font_weight(FontWeight::MEDIUM)
-                                .text_color(tokens.text)
-                                .truncate()
-                                .child(current_font.to_string()),
-                        )
-                        .child(
-                            div()
-                                .text_size(px(10.))
-                                .text_color(tokens.muted)
-                                .child(IconName::ChevronDown),
-                        ),
-                ),
-        )
-        .content(move |_, _window, cx| {
-            let tokens = AppTokens::from_theme(cx.theme());
-            let entity = entity.clone();
-            let search_state = entity.read(cx).font_search_state.clone();
-            let query = search_state.read(cx).value().to_lowercase();
-
-            let filtered: Vec<String> = fonts
-                .iter()
-                .filter(|f| query.is_empty() || f.to_lowercase().contains(&query))
-                .take(40)
-                .cloned()
-                .collect();
-
-            v_flex()
-                .w(px(230.))
-                .max_h(px(280.))
-                .gap_2()
-                .child(Input::new(&search_state))
-                .child(v_flex().flex_1().min_h_0().overflow_y_scrollbar().children(
-                    filtered.into_iter().enumerate().map(|(i, font_name)| {
-                        let entity = entity.clone();
-                        let name_for_click = font_name.clone();
-                        h_flex()
-                            .id(("font-opt", i))
-                            .w_full()
-                            .px_2()
-                            .py_1()
-                            .rounded(px(3.))
-                            .text_xs()
-                            .text_color(tokens.text)
-                            .hover(|s| s.bg(tokens.hover_row_bg))
-                            .cursor_pointer()
-                            .on_click(move |_, window, cx| {
-                                let chosen = name_for_click.clone();
-                                entity.update(cx, |this, cx| {
-                                    this.update_selected_text(
-                                        |s| *s.font_family = chosen,
-                                        window,
-                                        cx,
-                                    );
-                                });
-                            })
-                            .child(font_name)
-                    }),
-                ))
-        })
+fn render_font_picker(view: &LabelAppView, tokens: &AppTokens) -> AnyElement {
+    Select::new(&view.font_select_state)
+        .with_size(Size::XSmall)
+        .placeholder("Choose font…")
+        .search_placeholder("Search fonts…")
+        .accessibility_label("Font Family")
+        .highlight_matches(true)
+        .menu_width(px(240.))
+        .menu_max_h(px(280.))
+        .w_full()
+        .h(px(22.))
+        .bg(tokens.control_bg)
+        .border_color(tokens.border)
+        .rounded(px(3.))
         .into_any_element()
 }

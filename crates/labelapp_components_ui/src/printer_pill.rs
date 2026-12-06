@@ -1,4 +1,5 @@
-use crate::theme::AppTokens;
+use crate::haptics::{HapticPattern, perform_haptic};
+use crate::theme::{AppTokens, ui_text_size};
 use gpui_kit::assets::IconName;
 use gpui_kit::component::{
     ActiveTheme as _, Sizable as _,
@@ -81,7 +82,7 @@ fn hardware_row(
         .gap_2()
         .child(
             div()
-                .text_size(px(10.5))
+                .text_size(ui_text_size(10.5))
                 .text_color(tokens.muted)
                 .flex_shrink_0()
                 .child(key),
@@ -89,7 +90,7 @@ fn hardware_row(
         .child(
             div()
                 .min_w_0()
-                .text_size(px(10.))
+                .text_size(ui_text_size(10.))
                 .font_family(tokens.mono_font.clone())
                 .text_color(val_color)
                 .truncate()
@@ -166,22 +167,27 @@ impl RenderOnce for PrinterStatusPill {
                             )
                             .child(
                                 div()
-                                    .text_size(px(10.5))
+                                    .text_size(ui_text_size(10.5))
                                     .font_family(tokens.mono_font.clone())
                                     .text_color(tokens.text)
                                     .child(pill_label),
                             )
                             .child(
                                 div()
-                                    .text_size(px(10.))
+                                    .text_size(ui_text_size(10.))
                                     .text_color(tokens.muted)
                                     .child(IconName::ChevronDown),
                             ),
                     ),
             )
-            .content(move |_, _window, cx| {
+            .content(move |_, window, cx| {
                 let tokens = AppTokens::from_theme(cx.theme());
                 let on_r = on_refresh.clone();
+                let refresh_focus = window
+                    .use_keyed_state("popover-refresh-usb-focus", cx, |_, cx| cx.focus_handle())
+                    .read(cx)
+                    .clone();
+                let refresh_focused = refresh_focus.is_focused(window);
 
                 let hw_header = h_flex()
                     .w_full()
@@ -194,7 +200,7 @@ impl RenderOnce for PrinterStatusPill {
                     .border_color(tokens.border)
                     .child(
                         div()
-                            .text_size(px(10.))
+                            .text_size(ui_text_size(10.))
                             .font_weight(FontWeight::SEMIBOLD)
                             .text_color(tokens.muted)
                             .child("HARDWARE"),
@@ -202,17 +208,27 @@ impl RenderOnce for PrinterStatusPill {
                     .child(
                         h_flex()
                             .id("popover-refresh-usb")
+                            .track_focus(&refresh_focus.tab_stop(true))
                             .gap(px(4.))
                             .px(px(6.))
                             .py(px(3.))
                             .rounded(px(4.))
                             .items_center()
                             .cursor_pointer()
-                            .text_size(px(10.))
+                            .border_1()
+                            .border_color(if refresh_focused {
+                                tokens.accent
+                            } else {
+                                gpui_kit::transparent_black()
+                            })
+                            .text_size(ui_text_size(10.))
                             .font_weight(FontWeight::MEDIUM)
                             .text_color(tokens.text)
                             .hover(|s| s.bg(tokens.control_bg))
-                            .on_click(move |_, window, cx| on_r(window, cx))
+                            .on_click(move |_, window, cx| {
+                                perform_haptic(HapticPattern::Generic);
+                                on_r(window, cx);
+                            })
                             .child(IconName::RefreshCw)
                             .child("Refresh"),
                     );
@@ -312,7 +328,65 @@ impl RenderOnce for PrinterStatusPill {
                     let primary_presets = &catalog[..catalog.len().min(6)];
                     let extra_presets = &catalog[catalog.len().min(6)..];
 
-                    let render_swatch = |idx: usize, label: &'static str, spec: TapeSpec| {
+                    let width_buttons: Vec<_> = TapeSpec::supported_widths_mm()
+                        .iter()
+                        .copied()
+                        .map(|w| {
+                            let selected = active_tape.width_mm == w;
+                            let on_w = on_select_width.clone();
+                            let w_focus = window
+                                .use_keyed_state(
+                                    ElementId::NamedInteger("tape-w-focus".into(), w as u64),
+                                    cx,
+                                    |_, cx| cx.focus_handle(),
+                                )
+                                .read(cx)
+                                .clone();
+                            let w_focused = w_focus.is_focused(window);
+                            div()
+                                .id(("tape-w", w as u64))
+                                .track_focus(&w_focus.tab_stop(true))
+                                .flex_1()
+                                .h(px(22.))
+                                .rounded(px(4.))
+                                .cursor_pointer()
+                                .flex()
+                                .items_center()
+                                .justify_center()
+                                .text_size(ui_text_size(10.))
+                                .font_family(tokens.mono_font.clone())
+                                .font_weight(if selected {
+                                    FontWeight::BOLD
+                                } else {
+                                    FontWeight::NORMAL
+                                })
+                                .when(selected, |this| {
+                                    this.bg(tokens.accent)
+                                        .text_color(tokens.accent_fg)
+                                        .when(w_focused, |this| {
+                                            this.border_1().border_color(tokens.text)
+                                        })
+                                })
+                                .when(!selected, |this| {
+                                    this.bg(tokens.control_bg)
+                                        .border_1()
+                                        .border_color(if w_focused {
+                                            tokens.accent
+                                        } else {
+                                            tokens.border
+                                        })
+                                        .text_color(tokens.muted)
+                                        .hover(|s| s.text_color(tokens.text))
+                                })
+                                .on_click(move |_, window, cx| {
+                                    perform_haptic(HapticPattern::Alignment);
+                                    on_w(w, window, cx);
+                                })
+                                .child(format!("{w}mm"))
+                        })
+                        .collect();
+
+                    let mut render_swatch = |idx: usize, label: &'static str, spec: TapeSpec| {
                         let selected = active_tape.tape_color == spec.tape_color
                             && active_tape.text_color == spec.text_color;
                         let pal = tape_palette(spec);
@@ -324,8 +398,18 @@ impl RenderOnce for PrinterStatusPill {
                             text_color: spec.text_color,
                         };
                         let on_p = on_select_preset.clone();
+                        let swatch_focus = window
+                            .use_keyed_state(
+                                ElementId::NamedInteger("tape-preset-focus".into(), idx as u64),
+                                cx,
+                                |_, cx| cx.focus_handle(),
+                            )
+                            .read(cx)
+                            .clone();
+                        let swatch_focused = swatch_focus.is_focused(window);
                         div()
                             .id(("tape-preset", idx))
+                            .track_focus(&swatch_focus.tab_stop(true))
                             .flex_1()
                             .h(px(44.))
                             .rounded(px(4.))
@@ -335,7 +419,7 @@ impl RenderOnce for PrinterStatusPill {
                                 bg.into()
                             })
                             .border_2()
-                            .border_color(if selected {
+                            .border_color(if swatch_focused || selected {
                                 tokens.accent
                             } else {
                                 tokens.border
@@ -344,7 +428,7 @@ impl RenderOnce for PrinterStatusPill {
                             .flex()
                             .items_center()
                             .justify_center()
-                            .text_size(px(9.5))
+                            .text_size(ui_text_size(9.5))
                             .font_family(tokens.mono_font.clone())
                             .font_weight(FontWeight::BOLD)
                             .text_color(if pal.is_clear {
@@ -353,70 +437,38 @@ impl RenderOnce for PrinterStatusPill {
                                 fg.into()
                             })
                             .hover(|s| s.opacity(0.9))
-                            .on_click(move |_, window, cx| on_p(next_spec, window, cx))
+                            .on_click(move |_, window, cx| {
+                                perform_haptic(HapticPattern::Alignment);
+                                on_p(next_spec, window, cx);
+                            })
                             .child(preset_short_code(label))
                     };
+
+                    let primary_swatches: Vec<_> = primary_presets
+                        .iter()
+                        .enumerate()
+                        .map(|(i, (lbl, spec))| render_swatch(i, lbl, *spec))
+                        .collect();
+                    let extra_swatches: Vec<_> = extra_presets
+                        .iter()
+                        .enumerate()
+                        .map(|(i, (lbl, spec))| {
+                            render_swatch(primary_presets.len() + i, lbl, *spec)
+                        })
+                        .collect();
 
                     body = body
                         .child(
                             div()
-                                .text_size(px(10.))
+                                .text_size(ui_text_size(10.))
                                 .font_weight(FontWeight::SEMIBOLD)
                                 .text_color(tokens.muted)
                                 .child("TZE CASSETTE SIMULATOR"),
                         )
-                        .child(
-                            h_flex().w_full().gap(px(4.)).children(
-                                TapeSpec::supported_widths_mm().iter().copied().map(|w| {
-                                    let selected = active_tape.width_mm == w;
-                                    let on_w = on_select_width.clone();
-                                    div()
-                                        .id(("tape-w", w as u64))
-                                        .flex_1()
-                                        .h(px(22.))
-                                        .rounded(px(4.))
-                                        .cursor_pointer()
-                                        .flex()
-                                        .items_center()
-                                        .justify_center()
-                                        .text_size(px(10.))
-                                        .font_family(tokens.mono_font.clone())
-                                        .font_weight(if selected {
-                                            FontWeight::BOLD
-                                        } else {
-                                            FontWeight::NORMAL
-                                        })
-                                        .when(selected, |this| {
-                                            this.bg(tokens.accent).text_color(tokens.accent_fg)
-                                        })
-                                        .when(!selected, |this| {
-                                            this.bg(tokens.control_bg)
-                                                .border_1()
-                                                .border_color(tokens.border)
-                                                .text_color(tokens.muted)
-                                                .hover(|s| s.text_color(tokens.text))
-                                        })
-                                        .on_click(move |_, window, cx| on_w(w, window, cx))
-                                        .child(format!("{w}mm"))
-                                }),
-                            ),
-                        )
-                        .child(
-                            h_flex().w_full().gap(px(5.)).children(
-                                primary_presets
-                                    .iter()
-                                    .enumerate()
-                                    .map(|(i, (lbl, spec))| render_swatch(i, lbl, *spec)),
-                            ),
-                        )
-                        .when(!extra_presets.is_empty(), |this| {
-                            this.child(
-                                h_flex().w_full().gap(px(5.)).children(
-                                    extra_presets.iter().enumerate().map(|(i, (lbl, spec))| {
-                                        render_swatch(primary_presets.len() + i, lbl, *spec)
-                                    }),
-                                ),
-                            )
+                        .child(h_flex().w_full().gap(px(4.)).children(width_buttons))
+                        .child(h_flex().w_full().gap(px(5.)).children(primary_swatches))
+                        .when(!extra_swatches.is_empty(), |this| {
+                            this.child(h_flex().w_full().gap(px(5.)).children(extra_swatches))
                         });
                 }
 

@@ -1,0 +1,6 @@
+[
+  {
+    "label": "Run labelapp",
+    "command": "cargo run -p labelapp"
+  }
+]

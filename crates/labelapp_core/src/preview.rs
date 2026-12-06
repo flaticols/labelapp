@@ -19,6 +19,16 @@ pub struct PreviewComposite {
     pub printable_offset_y: u32,
 }
 
+impl PreviewComposite {
+    pub fn into_rgba(self) -> Option<image::RgbaImage> {
+        let mut rgba = self.bgra;
+        for pixel in rgba.as_chunks_mut::<4>().0 {
+            pixel.swap(0, 2);
+        }
+        image::RgbaImage::from_raw(self.width, self.height, rgba)
+    }
+}
+
 /// Map Brother TZe `tape_color` and `text_color` bytes to realistic RGB values.
 pub fn tape_palette(tape: TapeSpec) -> TapePalette {
     let (tape_rgb, is_clear) = match tape.tape_color {

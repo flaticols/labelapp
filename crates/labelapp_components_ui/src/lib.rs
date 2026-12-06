@@ -1,4 +1,5 @@
 pub mod block_row;
+pub mod haptics;
 pub mod printer_pill;
 pub mod tape_canvas;
 pub mod theme;
@@ -6,8 +7,11 @@ pub mod tweak_panel;
 pub mod zed_chrome;
 
 pub use block_row::BlockListRow;
+pub use haptics::{HapticPattern, haptics_enabled, perform_haptic, set_haptics_enabled};
 pub use printer_pill::PrinterStatusPill;
-pub use tape_canvas::{BatchFilmstrip, BatchFilmstripItem, PreviewZoom, TapePreviewCanvas};
+pub use tape_canvas::{
+    BatchFilmstrip, BatchFilmstripItem, PinchZoomTracker, PreviewZoom, TapePreviewCanvas,
+};
 pub use theme::{AppTokens, install_app_themes};
 pub use tweak_panel::{
     TweakActionButton, TweakCheckboxRow, TweakFolder, TweakMonitorGraphRow, TweakMonitorLogRow,

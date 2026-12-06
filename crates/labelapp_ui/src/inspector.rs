@@ -327,8 +327,9 @@ pub fn render_print_job_folder(
 ) -> TweakFolder {
     let tokens = AppTokens::from_theme(cx.theme());
     let copies = view.design.print.copies;
+    let auto_cut = view.design.print.auto_cut();
     let chain = view.design.print.chain_print;
-    let precut = view.design.print.precut;
+    let precut = view.design.print.effective_precut();
     let tag = if chain {
         format!("{copies}× · Chain")
     } else {
@@ -373,9 +374,9 @@ pub fn render_print_job_folder(
     .child(TweakCheckboxRow::new(
         "print-auto-cut",
         "Auto-cut",
-        !chain,
+        auto_cut,
         cx.listener(|t, checked: &bool, w, cx| {
-            t.mutate_design(|d| d.print.chain_print = !*checked, w, cx);
+            t.mutate_design(|d| d.print.set_auto_cut(*checked), w, cx);
         }),
     ))
     .child(TweakCheckboxRow::new(
@@ -383,17 +384,20 @@ pub fn render_print_job_folder(
         "Chain Print",
         chain,
         cx.listener(|t, checked: &bool, w, cx| {
-            t.mutate_design(|d| d.print.chain_print = *checked, w, cx);
+            t.mutate_design(|d| d.print.set_auto_cut(!*checked), w, cx);
         }),
     ))
-    .child(TweakCheckboxRow::new(
-        "print-precut",
-        "Pre-cut",
-        precut,
-        cx.listener(|t, checked: &bool, w, cx| {
-            t.mutate_design(|d| d.print.precut = *checked, w, cx);
-        }),
-    ))
+    .child(
+        TweakCheckboxRow::new(
+            "print-precut",
+            "Pre-cut",
+            precut,
+            cx.listener(|t, checked: &bool, w, cx| {
+                t.mutate_design(|d| d.print.precut = *checked, w, cx);
+            }),
+        )
+        .disabled(auto_cut),
+    )
 }
 
 pub fn render_actions_folder(
