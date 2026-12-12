@@ -94,6 +94,17 @@ impl StripRenderer {
 
     /// Resolve printable height in pixels for `tape_width_mm` on `device`.
     pub fn printable_pixels(tape_width_mm: u8, device: &DeviceInfo) -> u16 {
+        // Use the narrower TZe print areas from Brother's 128-dot P-touch
+        // raster reference (§2.3.2) for the D610BT. Keep the full head width
+        // for the transfer, so the image stays centered on the tape.
+        if (device.vid, device.pid) == (0x04f9, 0x20e1) {
+            match tape_width_mm {
+                9 => return 50,
+                12 => return 70,
+                18 => return 112,
+                _ => {}
+            }
+        }
         if let Some(tape) = find_tape_for_device(tape_width_mm, device) {
             tape.pixels.min(device.max_px)
         } else {
@@ -746,6 +757,30 @@ fn apply_border(bmp: &mut LabelBitmap, style: BorderStyle) {
 mod tests {
     use super::*;
     use crate::model::{BlockTextAlign, LabelBlock};
+
+    #[test]
+    fn d610bt_fits_text_to_tape_and_centers_it_on_the_full_head() {
+        let device = find_device(0x04f9, 0x20e1).unwrap();
+        let mut renderer = StripRenderer::new();
+        let mut design = LabelDesign::default();
+        for (width, height) in [(4, 24), (6, 32), (9, 50), (12, 70), (18, 112), (24, 128)] {
+            design.tape.width_mm = width;
+            let preview = renderer.render(&design, device).unwrap();
+            assert_eq!(preview.bitmap.height(), height);
+            let jobs = renderer
+                .render_print_jobs(std::slice::from_ref(&design), device, 1)
+                .unwrap();
+            assert_eq!(jobs[0], to_raster_lines(&preview));
+            let offset = (128 - height) / 2;
+            let mask = (u128::MAX >> (128 - height)) << offset;
+            let mut ink = 0;
+            for column in &jobs[0] {
+                ink |= u128::from_be_bytes(column.as_slice().try_into().unwrap());
+            }
+            assert_ne!(ink, 0);
+            assert_eq!(ink & !mask, 0);
+        }
+    }
 
     #[test]
     fn renders_multi_block_strip_and_raster_lines_for_e720bt() {

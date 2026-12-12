@@ -6,6 +6,8 @@ use std::sync::mpsc;
 use std::thread;
 use std::time::Duration;
 
+mod d610bt;
+
 const PASSIVE_POLL_INTERVAL: Duration = Duration::from_millis(2500);
 const PTE720BT_PID: u16 = 0x224a;
 const PRINT_CANCELLED: &str = "Print job cancelled";
@@ -292,15 +294,11 @@ fn validate_print_media(
     Ok(())
 }
 
-/// Resolve `(chain_print, precut)` sent per label to `ptouch-core`.
+/// Resolve `(chain_print, precut)` for each label in a batch.
 ///
-/// Intermediate labels in a batch (`current < total`) always finalize with
-/// form-feed (`job_chain = true`, `0x0C` on standard P-Touch printers) so the
-/// printer does not eject a blank leader/trailer between copies and pre-cut
-/// a blank strip before every subsequent copy. When auto-cut is active
-/// (`!chain_print`), hardware auto-cut (`precut = true`, `ESC i M 0x40`) stays
-/// enabled on every label and only the final label (`current == total`)
-/// finalizes with feed/eject (`job_chain = false`, `0x1A`).
+/// Chain intermediate copies to avoid a new blank leader between labels.
+/// Auto-cut stays enabled on every copy. Only the last one feeds and ejects.
+/// The E720 uses form-feed to chain, while the D610BT sets ESC i K.
 fn batch_job_flags(current: usize, total: usize, chain_print: bool, precut: bool) -> (bool, bool) {
     (chain_print || current < total, precut || !chain_print)
 }
@@ -331,7 +329,12 @@ fn print_batch(
         let current = idx + 1;
         let _ = evt_tx.send_blocking(PrinterEvent::PrintProgress { current, total });
         let (job_chain, job_precut) = batch_job_flags(current, total, chain_print, precut);
-        match dev.print_raster_outcome(lines, job_chain, job_precut, PrintQuality::Standard) {
+        let result = if d610bt::matches(dev.device_info()) {
+            d610bt::print(dev, lines, media_width_mm, idx == 0, job_chain, job_precut)
+        } else {
+            dev.print_raster_outcome(lines, job_chain, job_precut, PrintQuality::Standard)
+        };
+        match result {
             Ok(PrintOutcome::Completed) => {}
             Ok(PrintOutcome::SubmittedUnconfirmed) => unconfirmed = true,
             Err(e) => return Err(format!("Print error on label {current}: {e}")),
